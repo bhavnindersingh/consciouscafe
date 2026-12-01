@@ -8,7 +8,7 @@ import {
   listSeries, createSeries, updateSeries, setGatheringStatus, deleteDraft, uploadImage,
 } from '../../services/sanctuaryService';
 import { useAuth } from '../../context/AuthContext';
-import { formatWhen, istToIso, istToday, addDays, isoToIstParts } from '../../utils/sanctuary';
+import { formatWhen, formatDay, istToIso, istToday, addDays, isoToIstParts, seriesMaxUntil } from '../../utils/sanctuary';
 
 jest.mock('../../services/sanctuaryService', () => ({
   getMyHost: jest.fn(),
@@ -403,7 +403,7 @@ test('the editor says how long an event can run before that is ever an error, an
   Element.prototype.scrollIntoView = jest.fn();
   getMyHost.mockResolvedValue(built());
   await open('/sanctuary/host/new');
-  expect(text('.sn-when-limit')).toBe('One event can run up to 14 days — make it multi-day for longer. For something every week, choose Weekly below.');
+  expect(text('.sn-when-limit')).toBe('One event can run up to 14 days — make it multi-day for longer. For a class that meets every day or every week, choose it under Repeats below.');
 
   const first = ymd(10);
   await type(el.querySelector('#sn-e-date'), first);
@@ -411,9 +411,59 @@ test('the editor says how long an event can run before that is ever an error, an
   expect(text('.sn-when-limit')).toBe('Up to 14 days from start to end.');
   expect($('#sn-e-enddate').getAttribute('max')).toBe(addDays(first, 14));
 
-  await act(async () => { byText('button', 'Weekly').click(); });
-  expect(text('label[for="sn-e-until"] .sn-hint')).toBe('Up to 26 weeks after the first date — 26 dates at most.');
-  expect($('#sn-e-until').getAttribute('max')).toBe(addDays(first, 26 * 7));
+  await act(async () => { byText('button', 'Every week').click(); });
+  expect(text('label[for="sn-e-until"] .sn-hint')).toBe('Up to 3 months after the first date. You can add more dates later from Your events.');
+  expect($('#sn-e-until').getAttribute('max')).toBe(seriesMaxUntil(first));
+});
+
+test('Every day is its own choice under Repeats: all seven days, one-day dates, four weeks to start with', async () => {
+  Element.prototype.scrollIntoView = jest.fn();
+  getMyHost.mockResolvedValue(built());
+  await open('/sanctuary/host/new');
+  expect(el.textContent).toContain('Indian Standard Time (IST)');
+  expect(el.textContent).not.toContain('Auroville time');
+
+  const first = ymd(10);
+  await type(el.querySelector('#sn-e-date'), first);
+  await act(async () => { byText('button', 'Make it multi-day').click(); });
+  await act(async () => { byText('button', 'Every day').click(); });
+  expect($('#sn-e-repeat-daily').getAttribute('aria-checked')).toBe('true');
+  // all seven days on, the end date gone (a multi-day event every day would overlap itself)
+  expect([...el.querySelectorAll('.sn-day')].every((b) => b.getAttribute('aria-pressed') === 'true')).toBe(true);
+  expect($('#sn-e-enddate')).toBeNull();
+  expect([...el.querySelectorAll('button')].some((b) => b.textContent === 'Make it multi-day')).toBe(false);
+  expect($('#sn-e-until').value).toBe(addDays(first, 27));
+  // the same limit as every week: a daily class can run to three months
+  expect($('#sn-e-until').getAttribute('max')).toBe(seriesMaxUntil(first));
+  expect(text('label[for="sn-e-until"] .sn-hint')).toBe('Up to 3 months after the first date. You can add more dates later from Your events.');
+  expect(text('.sn-repeat-preview')).toMatch(/^Every day, 28 dates · /);
+  // the dates are listed under their months
+  expect(el.querySelectorAll('.sn-series-m').length).toBeGreaterThanOrEqual(1);
+  expect(el.querySelectorAll('.sn-series-days > span')).toHaveLength(28);
+  expect($('.sn-when-limit')).toBeNull(); // no "make it multi-day" when it can't be
+
+  // unticking a day makes it a weekly pattern; ticking it again is every day again
+  await act(async () => { $('#sn-e-day-2').click(); });
+  expect($('#sn-e-repeat-weekly').getAttribute('aria-checked')).toBe('true');
+  await act(async () => { $('#sn-e-day-2').click(); });
+  expect($('#sn-e-repeat-daily').getAttribute('aria-checked')).toBe('true');
+
+  // every week starts from the first date's weekday, eight weeks out
+  await act(async () => { byText('button', 'Every week').click(); });
+  expect([...el.querySelectorAll('.sn-day[aria-pressed="true"]')]).toHaveLength(1);
+  expect($('#sn-e-until').value).toBe(addDays(first, 49));
+});
+
+test('a repeat chosen before the first date: the date fills in the last date', async () => {
+  Element.prototype.scrollIntoView = jest.fn();
+  getMyHost.mockResolvedValue(built());
+  await open('/sanctuary/host/new');
+  await act(async () => { byText('button', 'Every day').click(); });
+  expect($('#sn-e-until').value).toBe('');
+  const first = ymd(10);
+  await type(el.querySelector('#sn-e-date'), first);
+  expect($('#sn-e-until').value).toBe(addDays(first, 27));
+  expect(text('.sn-repeat-preview')).toMatch(/^Every day, 28 dates · /);
 });
 
 test('a draft close to its date is nudged to go for review, on its row and in the editor; one further off is not', async () => {
@@ -497,12 +547,102 @@ const preview = () => text('.sn-repeat-preview');
 test('“Edit dates and details” opens with the class’s days and last date, and nothing unsaved', async () => {
   const rows = mondays();
   await editLater(rows);
-  expect(text('h1')).toBe('Edit this and later dates');
+  // opened at its next date, "this and later" is every date still to come — said so
+  expect(text('h1')).toBe('Edit every date to come');
+  expect(text('.sn-scope [aria-checked="true"]')).toBe('Every date to come');
+  expect(text('.sn-scope [aria-checked="false"]')).toBe(`Only ${formatDay(rows[0].starts_at)}`);
+  expect(text('.sn-scope .sn-hint')).toMatch(/^Every date still to come takes these details and times\./);
+  expect(text('label[for="sn-e-until"] .sn-hint')).toBe(`Up to 3 months after ${formatDay(rows[0].starts_at)}. Come back here any time to add more.`);
+  expect(byText('button', 'Save every date to come')).toBeTruthy();
   expect(day(1).getAttribute('aria-pressed')).toBe('true');
   expect(day(4).getAttribute('aria-pressed')).toBe('false');
   expect(el.querySelector('#sn-e-until').value).toBe(isoDay(rows[2]));
   expect(preview()).toContain('The dates stay as they are.');
   expect(el.textContent).not.toContain('unsaved changes');
+});
+
+test('a class set further out than 3 months (before the limit changed) keeps its last date when its days change', async () => {
+  Element.prototype.scrollIntoView = jest.fn();
+  let d = ymd(7);
+  while (new Date(`${d}T12:00:00Z`).getUTCDay() !== 1) d = addDays(d, 1);
+  const rows = [...Array(20)].map((_, i) => event({
+    id: id(30 + i), series_id: SERIES, title: 'Yin, slowly', status: 'published',
+    starts_at: istToIso(addDays(d, i * 7), '18:00'), ends_at: istToIso(addDays(d, i * 7), '19:30'),
+  }));
+  await editLater(rows);
+  const last = isoDay(rows[19]);
+  expect(last > seriesMaxUntil(d)).toBe(true);
+  expect($('#sn-e-until').getAttribute('max')).toBe(last);
+  await act(async () => { day(4).click(); }); // add Thursdays
+  expect(preview()).not.toMatch(/Up to 3 months/);
+  await act(async () => { byText('button', 'Save every date to come').click(); });
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  expect(createSeries).toHaveBeenCalledTimes(1);
+  // a Thursday in each of the class's weeks, through to its own last date — past the 3 months
+  const added = createSeries.mock.calls[0][1];
+  expect(added).toHaveLength(19);
+  expect(isoDay(added[18])).toBe(addDays(last, -4));
+  expect(setGatheringStatus).not.toHaveBeenCalled(); // nothing taken off
+});
+
+test('opened at a later date, “this and later” names that date and says earlier dates stay', async () => {
+  const rows = mondays();
+  getMyHost.mockResolvedValue(built());
+  getMyGathering.mockResolvedValue(rows[1]);
+  listSeries.mockResolvedValue(rows);
+  listRsvps.mockResolvedValue([]);
+  listMyGatherings.mockResolvedValue(rows);
+  await open(`/sanctuary/host/edit/${rows[1].id}`, { scope: 'following' });
+  const day1 = formatDay(rows[1].starts_at);
+  expect(text('h1')).toBe('Edit this and later dates');
+  expect(text('.sn-scope [aria-checked="true"]')).toBe(`${day1} and later`);
+  expect(text('.sn-scope .sn-hint')).toBe(`${day1} and every date after it take these details and times. Change the days or the last date to add dates or take some off. Earlier dates stay as they are.`);
+  expect(byText('button', 'Save this and later dates')).toBeTruthy();
+  // one date alone names it too
+  await act(async () => { byText('button', `Only ${day1}`).click(); });
+  expect(text('.sn-scope .sn-hint')).toBe(`Only ${day1} changes. The class’s other dates stay as they are.`);
+});
+
+test('one date of a class, opened alone, says how the class repeats and leads to changing its days', async () => {
+  const rows = mondays();
+  await editLater(rows);
+  act(() => root.unmount()); root = null;
+  await open(`/sanctuary/host/edit/${rows[0].id}`);
+  expect(text('h1')).toBe('Edit event');
+  expect(text('.sn-when-series')).toMatch(/^This date is one of a class that meets every Mon, until /);
+  await act(async () => { byText('button', 'Change its days or last date').click(); });
+  expect(text('h1')).toBe('Edit every date to come');
+  expect(day(1).getAttribute('aria-pressed')).toBe('true');
+  expect($('.sn-when-series')).toBeNull();
+});
+
+test('a daily class with under two weeks to go still reads as every day', async () => {
+  let d = ymd(7);
+  while (new Date(`${d}T12:00:00Z`).getUTCDay() !== 1) d = addDays(d, 1);
+  // ten days in a row: Wednesday comes round twice, Thursday to Sunday only once
+  const rows = [...Array(10)].map((_, i) => event({
+    id: id(80 + i), series_id: SERIES, title: 'Morning sit', status: 'published',
+    starts_at: istToIso(addDays(d, i), '07:00'), ends_at: istToIso(addDays(d, i), '08:00'),
+  }));
+  await editLater(rows);
+  expect([...el.querySelectorAll('.sn-day')].every((b) => b.getAttribute('aria-pressed') === 'true')).toBe(true);
+  expect(preview()).toContain('The dates stay as they are.');
+  act(() => root.unmount()); root = null;
+  await open(`/sanctuary/host/edit/${rows[0].id}`);
+  expect(text('.sn-when-series')).toMatch(/^This date is one of a class that meets every day, until /);
+});
+
+test('every week with an end date, then all seven days ticked: the end date can still be taken off', async () => {
+  Element.prototype.scrollIntoView = jest.fn();
+  getMyHost.mockResolvedValue(built());
+  await open('/sanctuary/host/new');
+  await type(el.querySelector('#sn-e-date'), ymd(10));
+  await act(async () => { byText('button', 'Make it multi-day').click(); });
+  await act(async () => { byText('button', 'Every week').click(); });
+  for (const b of [...el.querySelectorAll('.sn-day[aria-pressed="false"]')]) await act(async () => { b.click(); });
+  expect($('#sn-e-repeat-daily').getAttribute('aria-checked')).toBe('true');
+  await act(async () => { byText('button', 'Make it one day').click(); });
+  expect($('#sn-e-enddate')).toBeNull();
 });
 
 test('adding Thursdays: new dates go to the Conscious team first; the rest keep their places', async () => {
@@ -512,7 +652,7 @@ test('adding Thursdays: new dates go to the Conscious team first; the rest keep 
   await act(async () => { day(4).click(); });
   expect(preview()).toContain('new dates go to the Conscious team before they’re on the calendar');
   expect(el.querySelectorAll('.sn-series-dates .sn-new')).toHaveLength(2);
-  await act(async () => { byText('button', 'Save every later date').click(); });
+  await act(async () => { byText('button', 'Save every date to come').click(); });
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   expect(createSeries).toHaveBeenCalledTimes(1);
   const added = createSeries.mock.calls[0][1];
@@ -530,7 +670,7 @@ test('an earlier last date takes live dates off — only after saying who’s bo
   await type(el.querySelector('#sn-e-until'), isoDay(rows[1]));
   expect(preview()).toContain('Takes off');
   expect(preview()).toContain('3 booked on it will hear it’s off');
-  await act(async () => { byText('button', 'Save every later date').click(); });
+  await act(async () => { byText('button', 'Save every date to come').click(); });
   expect(setGatheringStatus).not.toHaveBeenCalled(); // asked first
   expect(text('[role="alertdialog"]')).toContain('3 people have a place');
   expect(text('#sn-dialog-h')).toBe('Take 1 date off?');
@@ -546,12 +686,12 @@ test('a date waiting for review that’s taken off steps back to draft and goes;
   const rows = mondays('in_review');
   await editLater(rows);
   await act(async () => { day(1).click(); }); // no days left
-  await act(async () => { byText('button', 'Save every later date').click(); });
+  await act(async () => { byText('button', 'Save every date to come').click(); });
   expect(text('.sn-repeat-preview')).toBe('Pick at least one day.');
   expect(updateSeries).not.toHaveBeenCalled();
   await act(async () => { day(1).click(); });
   await type(el.querySelector('#sn-e-until'), isoDay(rows[0]));
-  await act(async () => { byText('button', 'Save every later date').click(); });
+  await act(async () => { byText('button', 'Save every date to come').click(); });
   expect(text('#sn-dialog-h')).toBe('Take 2 dates off?'); // drafts and waiting dates ask too
   await act(async () => { byText('button', 'Take off and save').click(); });
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
@@ -570,7 +710,7 @@ test('a real class — a cancelled week, a week moved to Tuesday — opens as it
   expect(day(2).getAttribute('aria-pressed')).toBe('false'); // one moved week isn't a new weekday
   expect(preview()).toContain('The dates stay as they are.');
   await type(el.querySelector('#sn-e-title'), 'Yin, very slowly');
-  await act(async () => { byText('button', 'Save every later date').click(); });
+  await act(async () => { byText('button', 'Save every date to come').click(); });
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   expect(updateSeries).toHaveBeenCalledTimes(1);
   expect(createSeries).not.toHaveBeenCalled();

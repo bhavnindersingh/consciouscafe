@@ -51,12 +51,14 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 /**
  * Where "back" goes. Someone who came from an event (GatheringPage passes it in
- * the link's state) goes back to that event; the organiser to their events;
- * anyone else to the calendar. Only a path on this site is taken from state.
+ * the link's state), the home page or a search on /sanctuary (OrganiserList)
+ * goes back there; the organiser to their events; anyone else to the calendar.
+ * Only the home page or a Sanctuary path is taken from state.
  */
-function backTo(state, mine) {
+const BACK_PATH = /^\/(sanctuary([/?#].*)?)?$/;
+export function backTo(state, mine) {
   const from = state && state.from;
-  if (from && typeof from.path === 'string' && from.path.startsWith('/sanctuary/') && typeof from.label === 'string' && from.label.trim()) {
+  if (from && typeof from.path === 'string' && BACK_PATH.test(from.path) && typeof from.label === 'string' && from.label.trim()) {
     return { to: from.path, label: from.label.trim() };
   }
   return mine ? { to: '/sanctuary/host', label: 'Your events' } : { to: '/sanctuary', label: 'All events' };

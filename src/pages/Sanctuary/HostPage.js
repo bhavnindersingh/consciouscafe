@@ -15,7 +15,7 @@ import {
   seriesSummary, durationMinutes, durationLabel, istToIso, parseVideoLink, elsewhere,
   withWhere, looksLikeSanctuary, roomWindow, roomClashes, busyLabel, roomTakenMessage, isoToIstParts, inHouse,
   profileGaps, listWords, hostEventState, hostStateCounts, HOST_STATE_ORDER, seriesChange,
-  formPhotos, withPhotos, movePhoto, coverPhoto, hasCover, eventPhotos, reviewSoon,
+  formPhotos, withPhotos, movePhoto, coverPhoto, hasCover, eventPhotos, reviewSoon, seriesMaxUntil, datesByMonth,
 } from '../../utils/sanctuary';
 import {
   DateTile, KindTag, Field, Spinner, GatheringVideo, useKeyboardOpen,
@@ -736,18 +736,23 @@ const placeLine = (h) => [h.place_name, h.place_address].filter(Boolean).join(',
 
 // A new gathering happens once unless the host says otherwise.
 const NO_REPEAT = { repeat: 'once', weekdays: [], untilDate: '' };
+// "Every day" opens at four weeks of dates (27 days after the first); the organiser can take it to seriesMaxMonths
+const DAILY_OPENS = 27;
 
 /**
  * A weekly class from `row` on, as the editor's days and last date. The days
  * are its pattern — weekdays it meets on more than once, so one date moved to
- * another day doesn't become a whole new weekday (every weekday when none repeats).
+ * another day doesn't become a whole new weekday. Under two weeks left, no day
+ * can come round twice (a daily class with ten dates to go meets on Thursday
+ * once), so every weekday it meets on counts — as it does when none repeats.
  */
 function laterDays(dates, row) {
   const later = dates.filter((o) => o.status !== 'cancelled' && new Date(o.starts_at) >= new Date(row.starts_at));
   const list = later.length ? later : [row];
   const days = list.map((o) => weekdayOf(isoToIstParts(o.starts_at).date));
   const repeated = [...new Set(days.filter((d, i) => days.indexOf(d) !== i))];
-  return { weekdays: repeated.length ? repeated : [...new Set(days)], untilDate: isoToIstParts(list[list.length - 1].starts_at).date };
+  const short = new Date(list[list.length - 1].starts_at) - new Date(list[0].starts_at) < 14 * 864e5;
+  return { weekdays: repeated.length && !short ? repeated : [...new Set(days)], untilDate: isoToIstParts(list[list.length - 1].starts_at).date };
 }
 const sameDays = (a, b) => a.length === b.length && a.every((d) => b.includes(d));
 
@@ -907,6 +912,25 @@ function Preview({ value, hostName, repeat, more, editing }) {
  * change: dates added (new ones go to the Conscious team first, unless it's all drafts)
  * and dates taken off (anyone booked hears it's off).
  */
+/**
+ * A class's dates under their months ("December 2026 — Tue 2 · Thu 4 …"), so a
+ * daily class's three months still read at a glance. `added` marks the new ones.
+ */
+function SeriesDateList({ dates, added }) {
+  return (
+    <ul className="sn-series-dates" aria-label={`The ${dates.length === 1 ? 'date' : 'dates'}`}>
+      {datesByMonth(dates).map((m) => (
+        <li key={m.month}>
+          <span className="sn-series-m">{m.month}</span>
+          <span className="sn-series-days">
+            {m.days.map((d) => <span key={d.date}>{d.label}{added?.has(d.date) && <span className="sn-new"> new</span>}</span>)}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function LaterDates({ check, plan, weekdays, addStatus, booked, current }) {
   // as it is, until the days or the last date change
   if (!check) {
@@ -916,13 +940,12 @@ function LaterDates({ check, plan, weekdays, addStatus, booked, current }) {
           <p><strong>{repeatLabel(weekdays)}</strong>, {seriesSummary(current)}.</p>
           <p>The dates stay as they are.</p>
         </div>
-        <ul className="sn-series-dates" aria-label="The dates">{current.map((d) => <li key={d}>{formatDay(istToIso(d, '12:00'))}</li>)}</ul>
+        <SeriesDateList dates={current} />
       </>
     );
   }
   if (!plan) return <p className="sn-repeat-preview" aria-live="polite">{check.errors.repeat}</p>;
   const added = new Set(plan.add);
-  const n = check.dates.length;
   return (
     <>
       <div className="sn-repeat-preview" aria-live="polite">
@@ -931,11 +954,7 @@ function LaterDates({ check, plan, weekdays, addStatus, booked, current }) {
         {plan.drop.length > 0 && <p>Takes off {daysWords(plan.drop.map(dayOfRow))}{booked ? ` — ${booked} booked on ${plan.drop.length === 1 ? 'it' : 'them'} will hear it’s off` : ''}.</p>}
         {!plan.add.length && !plan.drop.length && <p>The dates stay as they are.</p>}
       </div>
-      <ul className="sn-series-dates" aria-label={`The ${n === 1 ? 'date' : 'dates'}`}>
-        {check.dates.map((d) => (
-          <li key={d}>{formatDay(istToIso(d, '12:00'))}{added.has(d) && <span className="sn-new"> new</span>}</li>
-        ))}
-      </ul>
+      <SeriesDateList dates={check.dates} added={added} />
     </>
   );
 }
@@ -1097,23 +1116,69 @@ function Editor({ userId, hostName, place = '' }) {
   const fromDate = original ? isoToIstParts(original.starts_at).date : '';
   const showLater = Boolean(following && series);
   const datesChanged = showLater && (!sameDays(form.weekdays, series.opened.weekdays) || form.untilDate !== series.opened.untilDate);
-  const laterCheck = datesChanged ? validateRepeat({ ...form, repeat: 'weekly', startDate: fromDate }, { min: 1 }) : null;
+  // up to seriesMaxMonths from this date, or as far as the class already runs if that's further
+  const laterMax = showLater ? [seriesMaxUntil(fromDate), series.opened.untilDate].filter(Boolean).sort().pop() : '';
+  const laterCheck = datesChanged ? validateRepeat({ ...form, repeat: 'weekly', startDate: fromDate }, { min: 1, maxUntil: laterMax }) : null;
   const changeOf = (rows) => seriesChange(rows, original.starts_at, laterCheck.dates, { startTime: form.startTime, until: form.untilDate, pattern: series.opened.weekdays });
   const plan = laterCheck && !laterCheck.errors.repeat ? changeOf(series.rows) : null;
   const addStatus = original?.status === 'draft' ? 'draft' : 'in_review';
   const dropping = plan ? plan.drop : [];
+  // "This and later dates" from the class's next date — how "Edit dates and
+  // details" opens it — is every date still to come, and says so. From a date
+  // further on it's that date and the ones after it; earlier dates stay.
+  const openDay = original ? formatDay(original.starts_at) : '';
+  const nextOpen = series ? series.rows.filter((o) => o.status !== 'cancelled' && canPublish(o))
+    .sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at))[0] : null;
+  const fromNext = Boolean(original && nextOpen && nextOpen.id === original.id);
+  const heldBefore = series && original ? series.rows.filter((o) => o.status !== 'cancelled' && new Date(o.starts_at) < new Date(original.starts_at)).length : 0;
+  const LATER = fromNext
+    ? { opt: 'Every date to come', h: 'Edit every date to come', save: 'Save every date to come', done: 'Every date to come is updated.',
+      side: 'Saving updates every date still to come.' }
+    : { opt: `${openDay ? `${openDay} and` : 'This and'} later`, h: 'Edit this and later dates', save: 'Save this and later dates',
+      done: 'This date and every later one are updated.', side: 'Saving updates this date and every later one; earlier dates stay as they are.' };
   const dropBooked = dropping.reduce((n, o) => n + (series.taken[o.id] || 0), 0);
   const room = roomState.key === roomKey ? roomState : { rows: null, failed: false };
   const clashes = room.rows ? roomClashes(room.rows, wanted, mine) : { taken: [], held: [] };
 
-  const setRepeat = (repeat) => {
-    if (repeat !== 'weekly') { update({ repeat }); return; }
-    const wd = weekdayOf(form.startDate);
+  // Repeats is one choice — Once, Every day, Every week — but only two kinds of
+  // event: "Every day" is a weekly series with all seven days ticked, so nothing
+  // downstream needs a third. It's the one lit whenever all seven are ticked.
+  const repeatChoice = form.repeat !== 'weekly' ? 'once' : form.weekdays.length === WEEKDAYS.length ? 'daily' : 'weekly';
+  const setRepeat = (choice) => {
+    if (choice === repeatChoice) return;
+    if (choice === 'once') { update({ repeat: 'once' }); return; }
+    const start = form.startDate;
+    if (choice === 'daily') {
+      // opens at four weeks of dates (the last date goes up to seriesMaxMonths).
+      // Each date is one day — a multi-day event every day would overlap itself.
+      setMultiDay(false);
+      update({ repeat: 'weekly', weekdays: WEEKDAYS.map((w) => w.value), endDate: '', untilDate: start ? addDays(start, DAILY_OPENS) : '' });
+      return;
+    }
+    // every week: the days already picked (fewer than all), else the first date's weekday
+    const wd = weekdayOf(start);
+    const keep = form.weekdays.length > 0 && form.weekdays.length < WEEKDAYS.length;
     update({
-      repeat,
-      weekdays: form.weekdays.length ? form.weekdays : (wd === null ? [] : [wd]),
-      untilDate: form.untilDate || (form.startDate ? addDays(form.startDate, 49) : ''),
+      repeat: 'weekly',
+      weekdays: keep ? form.weekdays : (wd === null ? [] : [wd]),
+      untilDate: keep && form.untilDate ? form.untilDate : (start ? addDays(start, 49) : ''),
     });
+  };
+  // a repeat chosen before the first date: the first date fills in its last date (and day)
+  const setStart = (e) => {
+    const start = e.target.value;
+    const wd = weekdayOf(start);
+    const patch = { startDate: start };
+    if (form.repeat === 'weekly' && wd !== null) {
+      if (!form.untilDate) patch.untilDate = addDays(start, repeatChoice === 'daily' ? DAILY_OPENS : 49);
+      if (!form.weekdays.length) patch.weekdays = [wd];
+    }
+    update(patch);
+  };
+  // one date of a class, opened alone: its days are changed from "This and later dates"
+  const toLaterDates = () => {
+    pickScope('following');
+    requestAnimationFrame(() => document.getElementById(`sn-e-day-${series.opened.weekdays[0]}`)?.focus());
   };
   // the later dates run from this date: undo a date moved under "This date only"
   const pickScope = (v) => {
@@ -1287,7 +1352,7 @@ function Editor({ userId, hostName, place = '' }) {
       const now = status || original?.status;
       const added = change?.add.length ? `${datesWord(change.add.length)} added${addStatus === 'draft' ? '' : ' — new dates go live once the Conscious team approves them'}.` : '';
       const dropped = change?.drop.length ? `${datesWord(change.drop.length)} taken off.` : '';
-      const notice = following ? ['Every later date is updated.', added, dropped].filter(Boolean).join(' ')
+      const notice = following ? [LATER.done, added, dropped].filter(Boolean).join(' ')
         : status === 'in_review' ? (weekly ? 'All dates sent for review. You’ll hear by email when they’re live.' : 'Sent for review. You’ll hear by email when it’s live.')
           : status === 'draft' ? 'Saved as a draft. Only you can see it.'
             : now === 'in_review' ? 'Changes saved. It goes live once the Conscious team approves it.'
@@ -1305,10 +1370,10 @@ function Editor({ userId, hostName, place = '' }) {
 
   const errorCount = Object.keys(errors).length;
   const missing = [!value.title && 'a title', !value.starts_at && 'a date', !value.image_path && 'a cover photo'].filter(Boolean);
-  const heading = following ? 'Edit this and later dates' : gid ? 'Edit event' : duplicateOf ? 'Duplicate event' : 'New event';
+  const heading = following ? LATER.h : gid ? 'Edit event' : duplicateOf ? 'Duplicate event' : 'New event';
   const inReview = original?.status === 'in_review';
   const sideNote = following
-    ? 'Saving updates this date and every later one.'
+    ? LATER.side
     : isPublished
       ? 'This is live. Your changes show straight away; the Conscious team may take another look.'
       : inReview
@@ -1345,7 +1410,7 @@ function Editor({ userId, hostName, place = '' }) {
         {inSeries && (
           <div className="sn-scope">
             <div className="sn-seg" role="radiogroup" aria-label="Change" onKeyDown={onRadioKeys}>
-              {[['one', 'This date only'], ['following', 'This and later dates']].map(([v, label], i) => (
+              {[['one', openDay ? `Only ${openDay}` : 'This date only'], ['following', LATER.opt]].map(([v, label], i) => (
                 <button type="button" key={v} role="radio" aria-checked={scope === v} tabIndex={tabStop(scope === v, i === 0, true)}
                   className={`sn-seg-opt${scope === v ? ' on' : ''}`} onClick={() => pickScope(v)}>{label}</button>
               ))}
@@ -1353,9 +1418,10 @@ function Editor({ userId, hostName, place = '' }) {
             <p className="sn-hint">
               {following
                 ? (series
-                  ? 'This date and every later one take these details and times. Change the days or the last date to add dates or take some off.'
+                  ? `${fromNext ? 'Every date still to come takes' : `${openDay} and every date after it take`} these details and times. Change the days or the last date to add dates or take some off.${
+                    fromNext ? (heldBefore ? ' Dates already held stay as they were.' : '') : ' Earlier dates stay as they are.'}`
                   : 'Every later date keeps its own day and takes these details, start time and length. Cancelled dates are left alone.')
-                : 'Only this date changes. The rest of the series stays as it is.'}
+                : `Only ${openDay || 'this date'} changes. The class’s other dates stay as they are.`}
             </p>
           </div>
         )}
@@ -1389,7 +1455,7 @@ function Editor({ userId, hostName, place = '' }) {
             </Field>
           </Step>
 
-          <Step title="Where and when" note="Auroville time">
+          <Step title="Where and when" note="Indian Standard Time (IST)">
             <Group label="Where" id="sn-e-where-l"
               hint={following ? 'A weekly series stays where it started. To hold it somewhere else, cancel the later dates and create a new one.'
                 : form.where === 'outside' ? 'Somewhere around Auroville other than the Sanctuary. It goes in Linda’s curation, not on the Sanctuary’s calendar.'
@@ -1418,7 +1484,7 @@ function Editor({ userId, hostName, place = '' }) {
             {showEndDate ? (
               <div className="sn-grid2">
                 <Field label={following ? 'From' : weekly ? 'First date' : 'Starts on'} error={errors.start} htmlFor="sn-e-date">
-                  <input id="sn-e-date" type="date" value={form.startDate} onChange={set('startDate')} disabled={following} onBlur={blurCheck('start')} />
+                  <input id="sn-e-date" type="date" value={form.startDate} onChange={setStart} disabled={following} onBlur={blurCheck('start')} />
                 </Field>
                 <Field label="Start time" htmlFor="sn-e-start">
                   <input id="sn-e-start" type="time" value={form.startTime} onChange={set('startTime')} onBlur={blurCheck('start')} />
@@ -1435,7 +1501,7 @@ function Editor({ userId, hostName, place = '' }) {
             ) : (
               <div className="sn-grid3">
                 <Field label={following ? 'From' : weekly ? 'First date' : 'Date'} error={errors.start} htmlFor="sn-e-date">
-                  <input id="sn-e-date" type="date" value={form.startDate} onChange={set('startDate')} disabled={following} onBlur={blurCheck('start')} />
+                  <input id="sn-e-date" type="date" value={form.startDate} onChange={setStart} disabled={following} onBlur={blurCheck('start')} />
                 </Field>
                 <Field label="Starts" htmlFor="sn-e-start">
                   <input id="sn-e-start" type="time" value={form.startTime} onChange={set('startTime')} onBlur={blurCheck('start')} />
@@ -1449,24 +1515,35 @@ function Editor({ userId, hostName, place = '' }) {
               <span className="sn-dur" aria-live="polite">
                 {duration ? `Runs ${duration}` : endsEarly && !errors.end ? 'It ends before it starts. Check the times.' : ''}
               </span>
+              {/* every day is one-day dates; an end date still showing can always be taken off */}
               {!following && (showEndDate
                 ? <button type="button" className="sn-act" onClick={oneDay}>Make it one day</button>
-                : <button type="button" className="sn-act" onClick={manyDays}>Make it multi-day</button>)}
+                : repeatChoice !== 'daily' && <button type="button" className="sn-act" onClick={manyDays}>Make it multi-day</button>)}
             </div>
-            {!following && (
+            {!following && (showEndDate || repeatChoice !== 'daily') && (
               <p className="sn-hint sn-when-limit">
                 {showEndDate
                   ? `Up to ${LIMITS.maxDays} days from start to end.`
-                  : `One event can run up to ${LIMITS.maxDays} days — make it multi-day for longer.${!gid && !weekly ? ' For something every week, choose Weekly below.' : ''}`}
+                  : `One event can run up to ${LIMITS.maxDays} days — make it multi-day for longer.${!gid && !weekly
+                    ? ' For a class that meets every day or every week, choose it under Repeats below.'
+                    : gid && !inSeries ? ' To make it repeat, duplicate it from Your events and choose Every day or Every week on the copy.' : ''}`}
+              </p>
+            )}
+            {inSeries && !following && series && (
+              <p className="sn-hint sn-when-series">
+                This date is one of a class that meets {repeatLabel(series.opened.weekdays).replace(/^Every/, 'every')}, until {formatDay(istToIso(series.opened.untilDate, '12:00'))}.{' '}
+                <button type="button" className="sn-act" onClick={toLaterDates}>Change its days or last date</button>
               </p>
             )}
 
             {!gid && (
-              <Group label="Repeats" id="sn-e-repeat-l" error={errors.repeat}>
+              <Group label="Repeats" id="sn-e-repeat-l" error={errors.repeat}
+                hint={repeatChoice === 'daily' ? 'Every day from the first date to the last, each with its own places and guest list. Untick any day it skips.'
+                  : repeatChoice === 'weekly' ? 'On the days you pick, each week, each date with its own places and guest list.' : null}>
                 <div className="sn-seg" role="radiogroup" aria-labelledby="sn-e-repeat-l" onKeyDown={onRadioKeys}>
-                  {[['once', 'Once'], ['weekly', 'Weekly']].map(([v, label], i) => (
-                    <button type="button" key={v} role="radio" aria-checked={form.repeat === v} tabIndex={tabStop(form.repeat === v, i === 0, true)}
-                      className={`sn-seg-opt${form.repeat === v ? ' on' : ''}`} onClick={() => setRepeat(v)}>{label}</button>
+                  {[['once', 'Once'], ['daily', 'Every day'], ['weekly', 'Every week']].map(([v, label], i) => (
+                    <button type="button" key={v} id={`sn-e-repeat-${v}`} role="radio" aria-checked={repeatChoice === v} tabIndex={tabStop(repeatChoice === v, i === 0, true)}
+                      className={`sn-seg-opt${repeatChoice === v ? ' on' : ''}`} onClick={() => setRepeat(v)}>{label}</button>
                   ))}
                 </div>
               </Group>
@@ -1484,9 +1561,10 @@ function Editor({ userId, hostName, place = '' }) {
                   </div>
                 </Group>
                 <Field label="Last date" htmlFor="sn-e-until"
-                  hint={`Up to ${LIMITS.seriesMaxWeeks} weeks after the first date — ${LIMITS.seriesMaxDates} dates at most.`}>
+                  hint={showLater ? `Up to ${LIMITS.seriesMaxMonths} months after ${openDay}. Come back here any time to add more.`
+                    : `Up to ${LIMITS.seriesMaxMonths} months after the first date. You can add more dates later from Your events.`}>
                   <input id="sn-e-until" type="date" value={form.untilDate} min={form.startDate || undefined}
-                    max={form.startDate ? addDays(form.startDate, LIMITS.seriesMaxWeeks * 7) : undefined}
+                    max={showLater ? laterMax || undefined : form.startDate ? seriesMaxUntil(form.startDate) : undefined}
                     onChange={set('untilDate')} onBlur={blurCheck('repeat')} />
                 </Field>
                 {showLater ? (
@@ -1499,11 +1577,7 @@ function Editor({ userId, hostName, place = '' }) {
                     ? <><strong>{repeatLabel(form.weekdays)}</strong>, {seriesSummary(repeatCheck.dates)}. Each date has its own places and guest list.</>
                     : repeatCheck?.errors.repeat}
                 </p>
-                {seriesOk && (
-                  <ul className="sn-series-dates" aria-label="The dates">
-                    {repeatCheck.dates.map((d) => <li key={d}>{formatDay(istToIso(d, '12:00'))}</li>)}
-                  </ul>
-                )}
+                {seriesOk && <SeriesDateList dates={repeatCheck.dates} />}
                 </>
                 )}
               </div>
@@ -1692,9 +1766,9 @@ function Editor({ userId, hostName, place = '' }) {
               <ConfirmButton id="sn-e-save" className="btn forest" disabled={busy}
                 title={`Take ${datesWord(dropping.length)} off?`} confirmLabel="Take off and save" keepLabel="Keep them"
                 body={`${daysWords(dropping.map(dayOfRow))} ${dropping.length === 1 ? 'goes' : 'go'}.${dropBooked ? ` ${dropBooked} ${dropBooked === 1 ? 'person has' : 'people have'} a place; everyone who gave an email hears it’s off.` : ''} This can’t be undone.`}
-                onConfirm={() => save()}>{busy ? 'Saving…' : 'Save every later date'}</ConfirmButton>
+                onConfirm={() => save()}>{busy ? 'Saving…' : LATER.save}</ConfirmButton>
             ) : following ? (
-              <button type="submit" className="btn forest" disabled={busy}>{busy ? 'Saving…' : 'Save every later date'}</button>
+              <button type="submit" className="btn forest" disabled={busy}>{busy ? 'Saving…' : LATER.save}</button>
             ) : isPublished || inReview ? (
               <button type="submit" className="btn forest" disabled={busy}>{busy ? 'Saving…' : 'Save changes'}</button>
             ) : (

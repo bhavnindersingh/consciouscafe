@@ -226,7 +226,8 @@
     "eyebrow": "The Sanctuary · Auroville Road",
     "title": "Ice Bath & Cold Plunge in Auroville | Conscious Sanctuary",
     "h1": "The cold plunge",
-    "description": "An ice bath and cold plunge at the Conscious Sanctuary in Auroville — deliberate cold for recovery and focus, beside the cafe on Auroville Road. Open now; book a slot online.",
+    "status": "Coming soon",
+    "description": "An ice bath and cold plunge coming soon to the Conscious Sanctuary in Auroville — deliberate cold for recovery and focus, beside the cafe on Auroville Road.",
     "keywords": "ice bath auroville, cold plunge auroville, cold therapy auroville, ice bath near pondicherry, recovery auroville, contrast therapy",
     "intro": "Deliberate cold, on purpose, at the Conscious Sanctuary. The ice bath is a place to meet the cold, steady the breath and step out sharper than you went in — on its own, or paired with the Ayurvedic sauna next door.",
     "sections": [
@@ -236,23 +237,24 @@
       ] },
       { "heading": "Hot, then cold", "body": [
         "The ice bath sits alongside our Ayurvedic sauna, so you can move between heat and cold — the contrast ritual so many people come back for — and finish in the cafe with a kombucha or a cold-pressed juice.",
-        "Slots are shared and booked online — choose the ice bath, the sauna, or a contrast session of both."
+        "Once it opens, slots are shared and booked online — choose the ice bath, the sauna, or a contrast session of both."
       ] }
     ],
     "highlights": [],
     "faqs": [
-      { "q": "Is the ice bath open?", "a": "Yes. It's part of the Conscious Sanctuary on Auroville Road, and sessions are booked online — pick a day and a time and pay with PhonePe." },
-      { "q": "Are the sauna and ice bath together?", "a": "Yes — the Ayurvedic sauna and the ice bath sit side by side, so you can book the hot-and-cold contrast ritual as one session." }
+      { "q": "Is the ice bath open?", "a": "Not yet — it's coming soon to the Conscious Sanctuary on Auroville Road. Once it opens, sessions are booked online: pick a day and a time and pay with PhonePe." },
+      { "q": "Are the sauna and ice bath together?", "a": "Yes — the Ayurvedic sauna and the ice bath sit side by side, so you'll be able to book the hot-and-cold contrast ritual as one session." }
     ],
     "relatedPages": ["sauna-auroville", "yoga-auroville", "best-cafe-auroville"],
-    "menuCta": { "label": "Book a slot", "to": "/sanctuary/restore" }
+    "menuCta": { "label": "See what’s coming", "to": "/sanctuary/restore" }
   },
   {
     "slug": "sauna-auroville",
     "eyebrow": "The Sanctuary · Auroville Road",
     "title": "Ayurvedic Sauna in Auroville | Conscious Sanctuary",
     "h1": "The Ayurvedic sauna",
-    "description": "An Ayurvedic sauna at the Conscious Sanctuary in Auroville — deep, dry heat to relax and reset, paired with an ice bath and the cafe on Auroville Road. Open now; book a slot online.",
+    "status": "Coming soon",
+    "description": "An Ayurvedic sauna coming soon to the Conscious Sanctuary in Auroville — deep, dry heat to relax and reset, paired with an ice bath and the cafe on Auroville Road.",
     "keywords": "ayurvedic sauna auroville, sauna auroville, sauna near pondicherry, wellness auroville, sweat session auroville, sauna and ice bath auroville, spa auroville",
     "intro": "There's little a good sweat won't soften. The Ayurvedic sauna at the Conscious Sanctuary is deep, dry warmth to slow your breathing, let the day go and reset — on its own, or as half of a hot-and-cold ritual with the ice bath.",
     "sections": [
@@ -262,15 +264,15 @@
       ] },
       { "heading": "Pair it with the plunge", "body": [
         "Move from the heat of the sauna to the shock of the ice bath and back again — the contrast ritual is invigorating and oddly addictive — then round it off with something cold and good from the cafe.",
-        "Slots are shared and booked online — choose the sauna, the ice bath, or a contrast session of both."
+        "Once it opens, slots are shared and booked online — choose the sauna, the ice bath, or a contrast session of both."
       ] }
     ],
     "highlights": [],
     "faqs": [
-      { "q": "Is the sauna open?", "a": "Yes. The Ayurvedic sauna is part of the Conscious Sanctuary on Auroville Road, and sessions are booked online — pick a day and a time and pay with PhonePe." },
+      { "q": "Is the sauna open?", "a": "Not yet — the Ayurvedic sauna is coming soon to the Conscious Sanctuary on Auroville Road. Once it opens, sessions are booked online: pick a day and a time and pay with PhonePe." },
       { "q": "Where is it?", "a": "At the Conscious Sanctuary on Auroville Road, beside Conscious Cafe and the ice bath — a short drive from Pondicherry." }
     ],
     "relatedPages": ["ice-bath-auroville", "yoga-auroville", "best-cafe-auroville"],
-    "menuCta": { "label": "Book a slot", "to": "/sanctuary/restore" }
+    "menuCta": { "label": "See what’s coming", "to": "/sanctuary/restore" }
   }
 ]

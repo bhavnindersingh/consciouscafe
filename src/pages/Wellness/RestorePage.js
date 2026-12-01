@@ -3,10 +3,11 @@ import SEO from '../../components/seo/SEO/SEO';
 import { generatePageSEO, breadcrumb } from '../../utils/seoData';
 import { getMenu, getSlots, book } from '../../services/wellnessService';
 import {
-  LIMITS, CAFE_PHONE, CAFE_PHONE_TEL, CAFE_WHATSAPP_URL, BOOKING_PATH, SERVICE_KEYS, SERVICE_COPY,
+  LIMITS, CAFE_PHONE, CAFE_PHONE_TEL, CAFE_WHATSAPP_URL, BOOKING_PATH, SERVICE_COPY,
 } from '../../constants/wellness';
 import { RESTORE_PHOTOS } from '../../data/restorePhotos';
 import { getGumletUrl } from '../../utils/gumlet';
+import Kolam from '../../components/common/Kolam/Kolam';
 import {
   quote, rupees, toPaise, priceLine, gstLabel, orderServices, usesLabel, dayStrip, weekChunkStart, slotsFor, seatCap,
   placesLabel, slotRange, slotLine, dayTile, dayCaption, stillBookable, validateBooking, bookErrorMessage, shouldRefetch,
@@ -21,8 +22,10 @@ import './wellness.css';
 
 /* The page: the two rooms (hero), then booking, the week's session times
    (SlotCalendar), how it works, questions.
-   While the POS has no session switched on, booking is one tap to WhatsApp
-   with the session named; once it has, it's the flow below.
+   While the POS has no session open for booking, the page says "Coming soon"
+   (asked for 2026-12-02) where the book button would be, the booking section
+   is the kolam and what to expect, and nothing offers a time. Once a session
+   is ticked in Mise OS, it's the flow below, with no rebuild.
 
    The booking flow, top to bottom: session → day → time → places →
    details, with the bill beside it. Slots are read a week at a time from
@@ -38,10 +41,8 @@ const Step = ({ title, note, children, id }) => (
   </section>
 );
 
-/** wa.me with the request already written, so booking by WhatsApp is one tap. */
-const waLink = (what = 'the ice bath or the sauna') => `${CAFE_WHATSAPP_URL}?text=${encodeURIComponent(
-  `Hi! I’d like to book ${what} at Conscious Sanctuary. When could I come?`,
-)}`;
+/** wa.me with the question already written, so it's one tap. True whether booking is open or not. */
+const WA_ASK = `${CAFE_WHATSAPP_URL}?text=${encodeURIComponent('Hi! I’d like to know more about the ice bath & sauna at Conscious Sanctuary.')}`;
 
 // The two rooms, as the hero shows them. Wording from the landing pages.
 const ROOMS = [
@@ -200,7 +201,7 @@ const RestorePage = () => {
   const toBook = () => scrollToEl(bookRef.current);
   const faqs = [
     ['Is it for first-timers?', 'Yes. It’s simple and well-held, so first-timers and regulars alike can settle in and breathe.'],
-    ['Can I do both?', 'Yes. The sauna and the ice bath sit side by side, so you can book the hot-and-cold contrast ritual as one session.'],
+    ['Can I do both?', `Yes. The sauna and the ice bath sit side by side, so you${closed ? '’ll be able to' : ' can'} book the hot-and-cold contrast ritual as one session.`],
     ['Where is it?', 'At the Conscious Sanctuary on Auroville Road, beside Conscious Café — a short drive from Pondicherry.'],
     open && ['How do I cancel?', `Call or WhatsApp ${CAFE_PHONE} and we refund your booking in full.`],
   ].filter(Boolean);
@@ -210,25 +211,27 @@ const RestorePage = () => {
     booking = menu === undefined ? <PageSkeleton kind="list" label="Opening the booking desk" /> : (
       <div className="wl-closed">
         <p className="wl-closed-h">We couldn’t load the booking desk.</p>
-        <p>Check your connection and try again, or <a href={waLink()} target="_blank" rel="noopener noreferrer">book on WhatsApp</a>.</p>
+        <p>Check your connection and try again, or <a href={WA_ASK} target="_blank" rel="noopener noreferrer">message us on WhatsApp</a>.</p>
         <button className="btn" onClick={() => setAttempt((n) => n + 1)}>Try again</button>
       </div>
     );
   } else if (closed) {
+    // Coming soon: what to expect, and a way to ask. No times, no prices, no
+    // date — none is promised until a session is open in Mise OS.
     booking = (
-      <div className="wl-ask">
-        <h2 className="wl-sec-h" id="wl-book-h">Book on WhatsApp</h2>
-        <p className="wl-step-hint">Online booking opens soon. Until then, tap what you’d like and we’ll find you a time.</p>
-        <div className="wl-ask-list">
-          {SERVICE_KEYS.map((k) => (
-            <a key={k} className="wl-ask-opt" href={waLink(SERVICE_COPY[k].ask)} target="_blank" rel="noopener noreferrer">
-              <span className="wl-svc-name">{SERVICE_COPY[k].name}</span>
-              <span className="wl-svc-desc">{SERVICE_COPY[k].line}</span>
-              <span className="wl-ask-go">WhatsApp us</span>
-            </a>
-          ))}
+      <div className="wl-soon">
+        <div className="wl-soon-text">
+          <h2 className="wl-sec-h" id="wl-book-h">Opening at Conscious Sanctuary</h2>
+          <p className="wl-soon-p">
+            Two rooms beside Conscious Café on Auroville Road: an ice bath and an Ayurvedic sauna.
+            Once they open, you’ll choose cold, heat or both, pick a time and pay for it here.
+          </p>
+          <p className="wl-soon-ask">
+            Questions before then? <a href={WA_ASK} target="_blank" rel="noopener noreferrer">WhatsApp us&nbsp;↗</a> or
+            call <a href={CAFE_PHONE_TEL}>{CAFE_PHONE}</a>.
+          </p>
         </div>
-        <p className="sn-fine">Or call <a href={CAFE_PHONE_TEL}>{CAFE_PHONE}</a>.</p>
+        <Kolam className="wl-soon-kolam" cols={5} rows={4} />
       </div>
     );
   } else {
@@ -377,13 +380,14 @@ const RestorePage = () => {
           <Reveal as="h1" className="display">Ice bath &amp;<br />Ayurvedic sauna</Reveal>
           <Reveal delay={2} as="p" className="lede">
             Heat, cold, or both in turn.
-            {open ? ' Book your time and pay online.' : closed ? ' Message us and we’ll find you a time.' : ''}
+            {open ? ' Book your time and pay online.' : ''}
           </Reveal>
+          {/* Nothing here until the menu says which: a "Book" that turns into
+              "Coming soon" a moment later would promise what isn't there. */}
           <Reveal delay={3} className="wl-hero-cta">
-            {closed
-              ? <a className="btn forest" href={waLink()} target="_blank" rel="noopener noreferrer">Book on WhatsApp</a>
-              : <button type="button" className="btn forest" onClick={toBook}>Book a session</button>}
-            <a className="sn-act" href={CAFE_PHONE_TEL}>Call {CAFE_PHONE}</a>
+            {open && <button type="button" className="btn forest" onClick={toBook}>Book a session</button>}
+            {closed && <p className="wl-soon-mark">Coming soon</p>}
+            {(open || menu === null) && <a className="sn-act" href={CAFE_PHONE_TEL}>Call {CAFE_PHONE}</a>}
             {from > 0 ? <span className="wl-from">From {rupees(toPaise(from))} per person + GST</span> : null}
           </Reveal>
         </div>
@@ -396,8 +400,9 @@ const RestorePage = () => {
         {booking}
       </section>
 
-      {loaded && (
-        <SlotCalendar bookAheadDays={settings.book_ahead_days} slotMinutes={settings.slot_minutes} open={open} onPick={pickFromCalendar} />
+      {/* a week of times, every one unavailable, says nothing under "Coming soon" */}
+      {open && (
+        <SlotCalendar bookAheadDays={settings.book_ahead_days} slotMinutes={settings.slot_minutes} open onPick={pickFromCalendar} />
       )}
 
       <section className="section tight wl-more" aria-labelledby="wl-how-h">
@@ -411,7 +416,7 @@ const RestorePage = () => {
           <li>
             <span className="wl-how-n" aria-hidden="true">2</span>
             <h3>{hour ? `Book ${hour}` : 'Book a time'}</h3>
-            <p>{open ? 'Pick a day and a time here, and pay online with PhonePe.' : 'Message us on WhatsApp or call, and we’ll find you a time.'}</p>
+            <p>{closed ? 'Once the rooms open, pick a day and a time here and pay online with PhonePe.' : 'Pick a day and a time here, and pay online with PhonePe.'}</p>
           </li>
           <li>
             <span className="wl-how-n" aria-hidden="true">3</span>
@@ -431,17 +436,18 @@ const RestorePage = () => {
         ))}
       </section>
 
-      <section className="section tight wl-more wl-end" aria-labelledby="wl-end-h">
-        <h2 className="wl-sec-h" id="wl-end-h">Ready for the cold, the heat, or both?</h2>
-        <div className="wl-hero-cta">
-          {closed
-            ? <a className="btn forest" href={waLink()} target="_blank" rel="noopener noreferrer">Book on WhatsApp</a>
-            : <button type="button" className="btn forest" onClick={toBook}>Book a session</button>}
-          <a className="sn-act" href={CAFE_PHONE_TEL}>Call {CAFE_PHONE}</a>
-        </div>
-      </section>
+      {/* the closing call to book and the phone's pinned bar exist only to book */}
+      {open && (
+        <section className="section tight wl-more wl-end" aria-labelledby="wl-end-h">
+          <h2 className="wl-sec-h" id="wl-end-h">Ready for the cold, the heat, or both?</h2>
+          <div className="wl-hero-cta">
+            <button type="button" className="btn forest" onClick={toBook}>Book a session</button>
+            <a className="sn-act" href={CAFE_PHONE_TEL}>Call {CAFE_PHONE}</a>
+          </div>
+        </section>
+      )}
 
-      {loaded && (
+      {open && (
         <PinnedBar target={bookRef}>
           {(away) => (
             <>
@@ -449,9 +455,7 @@ const RestorePage = () => {
                 <span className="sn-price">Ice bath &amp; sauna</span>
                 <span className="sn-seats">{from > 0 ? `From ${rupees(toPaise(from))} + GST` : 'Auroville Road'}</span>
               </div>
-              {closed
-                ? <a className="btn forest" href={waLink()} target="_blank" rel="noopener noreferrer" tabIndex={away ? -1 : undefined}>WhatsApp</a>
-                : <button type="button" className="btn forest" onClick={toBook} tabIndex={away ? -1 : undefined}>Book</button>}
+              <button type="button" className="btn forest" onClick={toBook} tabIndex={away ? -1 : undefined}>Book</button>
             </>
           )}
         </PinnedBar>

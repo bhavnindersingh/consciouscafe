@@ -35,7 +35,7 @@ function BrandSlide({ still, onSeeWhatsOn }) {
         <p className="display sn-hero-h">Come to Conscious Sanctuary.<br />Meet the divine within.</p>
         <div className="sn-hero-cta">
           <button type="button" className="btn on-dark" onClick={onSeeWhatsOn}>See what’s on</button>
-          <Link className="sn-hero-link" to="/sanctuary/restore">Book the ice bath &amp; sauna</Link>
+          <Link className="sn-hero-link" to="/sanctuary/restore">Ice bath &amp; sauna, coming soon</Link>
         </div>
       </div>
     </>

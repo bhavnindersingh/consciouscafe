@@ -44,8 +44,7 @@ export const LIMITS = {
   linkMax: 300,
   hostPhoneMax: 20,
   codeResendSeconds: 60, // Supabase's default gap between two sign-in emails to one address
-  seriesMaxDates: 26,    // a weekly series: at most this many dates in one go
-  seriesMaxWeeks: 26,    // …and no further out than this
+  seriesMaxMonths: 3,    // a repeating class: its last date up to this many months after its first (more can be added later)
   videoUrlMax: 300,      // sanctuary_offerings_video_url_check
   eventPhotosMax: 8,     // an event's photos: the cover + 7 (sanctuary_offerings_gallery_check, 20261201000000)
   reviewNudgeDays: 3,    // a draft this close to its date is nudged to go for review — when to nudge, never shown as a rule

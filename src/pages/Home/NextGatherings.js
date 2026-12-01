@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { listGatherings } from '../../services/sanctuaryService';
-import { collapseSeries, inHouse } from '../../utils/sanctuary';
+import { listGatherings, listOrganisers } from '../../services/sanctuaryService';
+import { collapseSeries, inHouse, organisersFromListings } from '../../utils/sanctuary';
 import EventCard from '../Sanctuary/EventCard';
+import OrganiserList from '../Sanctuary/OrganiserList';
 
 /* The home page's "What's on at the Sanctuary": the next few gatherings IN the
    Sanctuary — the same cards the /sanctuary calendar shows (EventCard: what and
@@ -14,10 +15,16 @@ import EventCard from '../Sanctuary/EventCard';
    near the viewport (or the browser is idle) so the hero's first paint never
    queues behind it; the shell renders at once with a reserved height, so
    nothing below jumps when the cards arrive.
+   Under them, the newest organisers (sanctuary_organisers(), newest approved
+   first), each a link to their page — from the same fetch. Until that function
+   exists they're whoever has something on (organisersFromListings), under a
+   heading that doesn't say "newest". Either list failing leaves the other.
    Styles: the card's are eventCard.css (its own sheet — sanctuary.css only
-   loads on /sanctuary); the section's are App.css, `home-next-*`. */
+   loads on /sanctuary), the organisers' organiserList.css; the section's are
+   App.css, `home-next-*` and `home-orgs`. */
 
 const MAX_ROWS = 3;
+const MAX_ORGANISERS = 4;
 
 /** Elsewhere around Auroville, in Linda's curation — only when there is some. */
 const Away = ({ count }) => (count > 0 ? (
@@ -43,27 +50,35 @@ function whenNear(el, ms = 2500) {
 
 export default function NextGatherings() {
   const ref = useRef(null);
-  const [state, setState] = useState({ status: 'loading', items: [], away: 0 });
+  const [state, setState] = useState({ status: 'loading', items: [], away: 0, organisers: [], newest: false });
 
   useEffect(() => {
     let alive = true;
     whenNear(ref.current)
-      .then(() => listGatherings())
-      .then((rows) => {
+      .then(() => Promise.allSettled([listGatherings(), listOrganisers()]))
+      .then(([events, people]) => {
         if (!alive) return;
+        const rows = events.status === 'fulfilled' ? events.value || [] : null;
+        const listed = people.status === 'fulfilled' ? people.value : null; // null: not there yet
+        const organisers = (listed || (rows ? organisersFromListings(rows) : [])).slice(0, MAX_ORGANISERS);
+        if (!rows) {
+          setState({ status: 'error', items: [], away: 0, organisers, newest: Boolean(listed) });
+          return;
+        }
         const all = collapseSeries(rows);
         // in-house first, then the cap — an outside event never takes a place here
         const here = all.filter(inHouse);
-        setState({ status: 'ready', items: here.slice(0, MAX_ROWS), away: all.length - here.length });
+        setState({ status: 'ready', items: here.slice(0, MAX_ROWS), away: all.length - here.length, organisers, newest: Boolean(listed) });
       })
-      .catch(() => alive && setState({ status: 'error', items: [], away: 0 }));
+      .catch(() => alive && setState({ status: 'error', items: [], away: 0, organisers: [], newest: false }));
     return () => { alive = false; };
   }, []);
 
-  const { status, items, away } = state;
+  const { status, items, away, organisers, newest } = state;
   const one = status === 'ready' && items.length === 1;
 
   return (
+    <>
     <div className="home-next" ref={ref} aria-busy={status === 'loading'}>
       <div className="home-next-head">
         <h3 className="home-next-h">{one ? 'Next at the Sanctuary' : 'What’s on at the Sanctuary'}</h3>
@@ -98,5 +113,19 @@ export default function NextGatherings() {
         </>
       )}
     </div>
+
+    {/* the people behind them: room kept while loading, nothing if there's no one */}
+    {status === 'loading' ? (
+      <div className="home-orgs is-waiting" aria-hidden="true" />
+    ) : organisers.length > 0 && (
+      <div className="home-orgs">
+        <div className="home-next-head">
+          <h3 className="home-next-h" id="home-orgs-h">{newest ? 'Newest organisers' : 'Meet the organisers'}</h3>
+          <Link className="tlink home-next-all" to="/sanctuary/host">Organise with us</Link>
+        </div>
+        <OrganiserList organisers={organisers} labelledBy="home-orgs-h" from={{ path: '/', label: 'Home' }} />
+      </div>
+    )}
+    </>
   );
 }

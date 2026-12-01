@@ -108,6 +108,10 @@
 
 /* ── toolbar: kind filters + list/calendar switch ── */
 .sn-view .section.sn-calendar { max-width: 1500px; margin: 0 auto; padding-top: clamp(36px, 7vh, 72px); scroll-margin-top: 64px; }
+/* the search, and beside it the organisers (OrganiserList, compact) it narrows */
+.sn-finder { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 20px 40px; margin-bottom: 24px; }
+.sn-finder .sn-search { flex: none; }
+.sn-finder-orgs { flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
 .sn-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 16px 24px; flex-wrap: wrap; margin-bottom: clamp(28px, 5vh, 48px); }
 .sn-toolbar .sn-filters { margin-bottom: 0; }
 /* the view switch, and the way in for organisers beside it */
@@ -598,8 +602,11 @@
 .sn-repeat-preview { font-family: var(--ui); font-size: 15px; color: var(--ink-soft); line-height: 1.6; margin: 0; }
 .sn-repeat-preview strong { color: var(--ink); font-weight: 500; }
 div.sn-repeat-preview p { margin: 0; }
-.sn-series-dates { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 0; font-family: var(--ui); font-size: 14px; line-height: 1.6; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
-.sn-series-dates li:not(:last-child)::after { content: '·'; margin: 0 8px; color: var(--ink-mute); }
+.sn-series-dates { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-family: var(--ui); font-size: var(--fs-sm); line-height: 1.6; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.sn-series-dates > li { display: grid; }
+.sn-series-m { color: var(--ink); font-weight: 500; }           /* the month, over its days */
+.sn-series-days { display: flex; flex-wrap: wrap; }
+.sn-series-days > span:not(:last-child)::after { content: '·'; margin: 0 8px; color: var(--ink-mute); }
 .sn-series-dates .sn-new { color: var(--forest); font-weight: 500; }  /* a date "This and later dates" adds */
 
 /* price: the rupee sign sits inside the box */

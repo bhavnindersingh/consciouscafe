@@ -128,14 +128,16 @@ function Practice() {
 }
 
 /* THE PLACE — the spine of the page: one place, five ways to be well.
-   The café is one strand; the rooms are open (owner, 2026-11-06); the
-   Sanctuary's calendar is live. A strand links to its own page where it has
-   one; the temple has none yet, so it says it's open and no more. */
+   The café is one strand; the Sanctuary's calendar is live. The ice bath and
+   sauna say Coming soon (asked for 2026-12-02), like their own page — change
+   this back when a session opens in Mise OS (CLAUDE.md lists every place). A
+   strand links to its own page where it has one; the temple has none yet, so
+   it says it's open and no more. */
 const STRANDS = [
   { verb: 'Nourish', name: 'The café', desc: 'Whole foods and plant-led plates, wood-fired and made by hand, from a kitchen that cooks the season.', status: 'Since 2021', link: { to: '/menu', label: 'View the menu' } },
   { verb: 'Move', name: 'Yoga shala & gym', desc: 'Mat practice, breath and meditation; strength, mobility and conditioning.', status: 'Open', link: { to: '/yoga-auroville', label: 'See the yoga shala' } },
   { verb: 'Be still', name: 'The temple', desc: 'A quiet room for stillness, sound and sitting.', status: 'Open' },
-  { verb: 'Restore', name: 'Ice bath & Ayurvedic sauna', desc: 'Cold plunge, Ayurvedic sauna and the contrast between them.', status: 'Open', link: { to: '/sanctuary/restore', label: 'Book a session' } },
+  { verb: 'Restore', name: 'Ice bath & Ayurvedic sauna', desc: 'Cold plunge, Ayurvedic sauna and the contrast between them.', status: 'Coming soon', link: { to: '/sanctuary/restore', label: 'See what’s coming' } },
   { verb: 'Gather', name: 'Classes, workshops & evenings', desc: 'Led by teachers and makers we trust. Reserve a place; pay at the door.', status: 'On the calendar', link: { to: '/sanctuary', label: 'See what’s on' } },
 ];
 

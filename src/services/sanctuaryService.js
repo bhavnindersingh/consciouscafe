@@ -17,6 +17,9 @@ const unwrap = ({ data, error }) => {
   return data;
 };
 
+// PostgREST can't find the function with these arguments: the migration isn't applied yet.
+const missingFunction = (e) => /PGRST202|42883/.test(`${e?.code || ''}`) || /could not find the function/i.test(e?.message || '');
+
 // ── Public ─────────────────────────────────────────────────────────────────
 
 /** Upcoming published gatherings by approved hosts, soonest first. */
@@ -49,6 +52,18 @@ export async function listRoomBusy(fromIso, toIso) {
 export async function getHost(id) {
   const rows = unwrap(await supabase.rpc('sanctuary_host', { p_id: id })) || [];
   return rows[0] || null;
+}
+
+/**
+ * Approved organisers, newest first (sanctuary_organisers(), POS migration
+ * 20261202100000): [{ id, display_name, tagline, avatar_path, place_name, upcoming }].
+ * null until that migration is applied — the caller then derives them from
+ * the listings (organisersFromListings in utils/sanctuary.js).
+ */
+export async function listOrganisers() {
+  const res = await supabase.rpc('sanctuary_organisers');
+  if (res.error && missingFunction(res.error)) return null;
+  return unwrap(res) || [];
 }
 
 /** That host's upcoming gatherings. */
@@ -170,8 +185,6 @@ export async function getMyGathering(id) {
  */
 const withoutGallery = ({ gallery_paths: _left, ...row }) => row;
 const hasGallery = (row) => Array.isArray(row.gallery_paths) && row.gallery_paths.length > 0;
-// PostgREST can't find the function with these arguments: the migration isn't applied yet.
-const missingFunction = (e) => /PGRST202|42883/.test(`${e?.code || ''}`) || /could not find the function/i.test(e?.message || '');
 
 /** Insert (no id) or update. `row` uses DB column names — see validateOffering(). */
 export async function saveGathering(hostId, row, id = null, { onPhotosLeftOut } = {}) {

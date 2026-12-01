@@ -73,6 +73,9 @@ const LandingPage = ({ page, products = [], onAddToCart, onProductClick }) => {
         <div className="visit-hero-inner">
           <div style={{ maxWidth: 1500, margin: '0 auto', width: '100%' }}>
             <h1 className="display reveal">{page.h1}</h1>
+            {/* optional, e.g. "Coming soon" for the ice bath and sauna: the same
+                mark as their booking page (a dot, then the words), in white here */}
+            {page.status && <p className="landing-status">{page.status}</p>}
             <p className="hero-sub reveal">{page.intro}</p>
           </div>
         </div>

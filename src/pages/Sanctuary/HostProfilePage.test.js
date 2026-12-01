@@ -2,7 +2,7 @@ import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { HelmetProvider } from 'react-helmet-async';
-import HostProfilePage from './HostProfilePage';
+import HostProfilePage, { backTo } from './HostProfilePage';
 import { getHost, listHostGatherings, getMyHost, listMyGatherings } from '../../services/sanctuaryService';
 import { useAuth } from '../../context/AuthContext';
 
@@ -208,5 +208,22 @@ describe('the organiser on their own profile', () => {
     await open(null);
     expect(text('.sn-empty-h')).toBe(heading);
     expect(href('.sn-empty .btn')).toBe('/sanctuary/host');
+  });
+});
+
+describe('backTo — where the profile’s back link goes', () => {
+  const from = (path, label = 'There') => ({ from: { path, label } });
+  test('back to an event, the home page or a search on the calendar', () => {
+    expect(backTo(from('/sanctuary/abc', 'Kirtan evening'))).toEqual({ to: '/sanctuary/abc', label: 'Kirtan evening' });
+    expect(backTo(from('/', 'Home'))).toEqual({ to: '/', label: 'Home' });
+    expect(backTo(from('/sanctuary?q=yoga', 'Your search'))).toEqual({ to: '/sanctuary?q=yoga', label: 'Your search' });
+    expect(backTo(from('/sanctuary', 'All events'))).toEqual({ to: '/sanctuary', label: 'All events' });
+  });
+  test('anywhere else is ignored: the calendar, or the organiser’s own events', () => {
+    for (const path of ['//elsewhere.test/', 'https://elsewhere.test/', '/menu', '/sanctuaryx', '']) {
+      expect(backTo(from(path))).toEqual({ to: '/sanctuary', label: 'All events' });
+    }
+    expect(backTo(from('/sanctuary/abc', '  '))).toEqual({ to: '/sanctuary', label: 'All events' });
+    expect(backTo(null, true)).toEqual({ to: '/sanctuary/host', label: 'Your events' });
   });
 });

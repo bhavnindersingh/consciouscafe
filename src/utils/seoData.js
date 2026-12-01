@@ -123,9 +123,12 @@ export const pageData = {
     keywords: 'auroville events, auroville workshops, yoga class auroville, auroville classes, conscious sanctuary, things to do auroville, sound bath auroville, meditation auroville',
   },
   // The booking page for the two rooms (generatePageSEO builds the url from the key).
+  // Worded to be true while the page says "Coming soon" (no session open in
+  // Mise OS) and once booking opens: postbuild writes it into the static head
+  // that link previews read, which can't know which it is.
   'sanctuary/restore': {
-    title: 'Book the Ice Bath & Ayurvedic Sauna in Auroville | Conscious Sanctuary',
-    description: 'Book a time for the ice bath, the Ayurvedic sauna, or a contrast session of both at Conscious Sanctuary on Auroville Road. Shared slots, pay online with PhonePe.',
+    title: 'Ice Bath & Ayurvedic Sauna in Auroville | Conscious Sanctuary',
+    description: 'The ice bath, the Ayurvedic sauna, or a contrast session of both, at Conscious Sanctuary on Auroville Road, beside Conscious Café.',
     keywords: 'ice bath booking auroville, sauna booking auroville, ayurvedic sauna auroville, cold plunge auroville, contrast therapy auroville, conscious sanctuary booking',
   },
   'privacy-policy': {

@@ -2,19 +2,26 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import SEO from '../../components/seo/SEO/SEO';
 import { generatePageSEO, breadcrumb } from '../../utils/seoData';
-import { listGatherings } from '../../services/sanctuaryService';
+import { listGatherings, listOrganisers } from '../../services/sanctuaryService';
 import { useAuth } from '../../context/AuthContext';
 import { organiserLabel } from '../../utils/account';
 import { OFFERING_KINDS } from '../../constants/sanctuary';
-import { filterByKind, groupByMonth, collapseSeries, inHouse } from '../../utils/sanctuary';
+import {
+  filterByKind, groupByMonth, collapseSeries, inHouse, eventMatches, organisersFromListings, organisersMatching, searchText,
+} from '../../utils/sanctuary';
 import { Reveal, PageSkeleton, onRadioKeys, tabStop } from './parts';
 import EventCard from './EventCard';
 import CalendarView from './CalendarView';
 import SanctuaryHero from './SanctuaryHero';
 import Curation from './Curation';
+import OrganiserList from './OrganiserList';
 import './sanctuary.css';
 
 const FILTERS = [{ value: 'all', plural: 'Everything' }, ...OFFERING_KINDS];
+// Organisers beside the search before anything is typed, newest first; a search shows all it finds.
+const ORGANISERS_SHOWN = 8;
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const foundWords = (events, organisers) => `${events ? plural(events, 'event', 'events') : 'No events'}${organisers ? ` and ${plural(organisers, 'organiser', 'organisers')}` : ''} found`;
 
 const SanctuaryPage = () => {
   const navigate = useNavigate();
@@ -25,12 +32,23 @@ const SanctuaryPage = () => {
   const orgLink = mine || 'For organisers';
   const seo = generatePageSEO('sanctuary');
   const [items, setItems] = useState(null);
+  // sanctuary_organisers(), newest first; null until it answers, or while that function isn't there yet
+  const [organisers, setOrganisers] = useState(null);
   const [error, setError] = useState(null);
   const [kind, setKind] = useState('all');
   const [attempt, setAttempt] = useState(0);
   const [params, setParams] = useSearchParams();
   const view = params.get('view') === 'calendar' ? 'calendar' : 'list';
-  const setView = (v) => setParams(v === 'calendar' ? { view: 'calendar' } : {}, { replace: true });
+  // the search lives in the address (?q=), so Back from an event or a profile finds it again
+  const query = params.get('q') || '';
+  const q = searchText(query);
+  const setParam = (key, value) => setParams((prev) => {
+    const next = new URLSearchParams(prev);
+    if (value) next.set(key, value); else next.delete(key);
+    return next;
+  }, { replace: true });
+  const setView = (v) => setParam('view', v === 'calendar' ? 'calendar' : '');
+  const setQuery = (v) => setParam('q', v);
 
   useEffect(() => {
     let alive = true;
@@ -38,6 +56,10 @@ const SanctuaryPage = () => {
     listGatherings()
       .then((rows) => alive && setItems(rows))
       .catch((e) => alive && setError(e));
+    // the organisers are an extra: if they fail, they're found from the events instead
+    listOrganisers()
+      .then((rows) => alive && setOrganisers(rows))
+      .catch(() => alive && setOrganisers(null));
     return () => { alive = false; };
   }, [attempt]);
 
@@ -58,10 +80,20 @@ const SanctuaryPage = () => {
 
   // The Sanctuary is one room with one calendar: in-house events only. Events
   // elsewhere around Auroville are Linda's curation, further down.
-  const here = useMemo(() => (items || []).filter(inHouse), [items]);
-  const away = useMemo(() => collapseSeries((items || []).filter((o) => !inHouse(o))), [items]);
+  // The search narrows both, and the calendar; the hero always shows what's next.
+  const found = useMemo(() => (items || []).filter((o) => eventMatches(o, q)), [items, q]);
+  const here = useMemo(() => found.filter(inHouse), [found]);
+  const away = useMemo(() => collapseSeries(found.filter((o) => !inHouse(o))), [found]);
   // A weekly class counts (and lists) once; the calendar shows every date.
   const collapsed = useMemo(() => collapseSeries(here), [here]);
+  const heroEvents = useMemo(() => collapseSeries((items || []).filter(inHouse)), [items]);
+  // Who organises them: everyone approved, newest first — or, before that list
+  // exists, whoever has something on. A search narrows them too.
+  const allOrganisers = useMemo(() => organisers || (items ? organisersFromListings(items) : []), [organisers, items]);
+  const shownOrganisers = useMemo(() => (q
+    ? organisersMatching(allOrganisers, found, q)
+    : allOrganisers.slice(0, ORGANISERS_SHOWN)), [allOrganisers, found, q]);
+  const backHere = q ? { path: `/sanctuary?q=${encodeURIComponent(query)}`, label: 'Your search' } : { path: '/sanctuary', label: 'All events' };
   const counts = useMemo(() => {
     const c = { all: collapsed.length };
     for (const k of OFFERING_KINDS) c[k.value] = collapsed.filter((o) => o.kind === k.value).length;
@@ -80,13 +112,28 @@ const SanctuaryPage = () => {
         structuredData={[breadcrumb([{ name: 'Home', path: '/' }, { name: 'Sanctuary', path: '/sanctuary' }])]}
       />
 
-      <SanctuaryHero events={collapsed} onSeeWhatsOn={() => {
+      <SanctuaryHero events={heroEvents} onSeeWhatsOn={() => {
         const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
         document.getElementById('whats-on')?.scrollIntoView({ block: 'start', behavior: still ? 'auto' : 'smooth' });
       }} />
 
       <section className="section tight sn-calendar" id="whats-on" aria-labelledby="sn-cal-h">
         <h2 id="sn-cal-h" className="sr-only">What’s on</h2>
+        {/* find an event, or the person behind it: each organiser links to their page */}
+        <div className="sn-finder">
+          <label className="sn-search" htmlFor="sn-find">
+            <span className="sn-label">Search events and organisers</span>
+            <input id="sn-find" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Title, place or organiser" autoComplete="off" />
+          </label>
+          {shownOrganisers.length > 0 && (
+            <div className="sn-finder-orgs">
+              <span className="sn-label" id="sn-find-orgs">{q ? 'Organisers your search found' : 'Organisers'}</span>
+              <OrganiserList compact organisers={shownOrganisers} labelledBy="sn-find-orgs" from={backHere} />
+            </div>
+          )}
+        </div>
+        {/* what a search found, said to a screen reader as it's typed */}
+        <p className="sr-only" role="status">{q && items ? foundWords(collapsed.length + away.length, shownOrganisers.length) : ''}</p>
         <div className="sn-toolbar">
         {/* one choice of several: a radio group, arrow keys move it */}
         <div className="sn-filters" role="radiogroup" aria-label="Show" onKeyDown={onRadioKeys}>
@@ -126,6 +173,17 @@ const SanctuaryPage = () => {
           </div>
         ) : !items ? (
           <PageSkeleton kind="list" label="Loading what’s on" />
+        ) : groups.length === 0 && q ? (
+          <div className="sn-empty">
+            <p className="sn-empty-h">
+              Nothing {kind === 'all' ? '' : `among the ${FILTERS.find((f) => f.value === kind).plural.toLowerCase()} `}at the Sanctuary matches “{query.trim()}”.
+            </p>
+            <p>
+              Search looks at titles, descriptions, places and organisers
+              {away.length ? ' — Linda’s curation, below, has something that does' : shownOrganisers.length ? ' — the organisers it found are above' : ''}.
+            </p>
+            <button className="btn" onClick={() => setQuery('')}>Clear search</button>
+          </div>
         ) : groups.length === 0 ? (
           <div className="sn-empty">
             <p className="sn-empty-h">

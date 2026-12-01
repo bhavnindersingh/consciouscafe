@@ -748,15 +748,28 @@ export function addDays(date, n) {
 
 const daysBetween = (a, b) => Math.round((dayNum(b) - dayNum(a)) / DAY_MS);
 
+/** Calendar months on: 30 Nov + 3 months = 28 Feb (a short month keeps its last day). */
+export function addMonths(date, n) {
+  const d = dayNum(date);
+  if (!d || !valid(d)) return '';
+  const y = d.getUTCFullYear();
+  const m = d.getUTCMonth() + n;
+  const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(y, m, Math.min(d.getUTCDate(), last))).toISOString().slice(0, 10);
+}
+
+/** The furthest last date a repeating class can be given from `start` in one go. */
+export const seriesMaxUntil = (start) => addMonths(start, LIMITS.seriesMaxMonths);
+
 /**
  * Every date from `start` to `until` (both included) that falls on one of
- * `weekdays`. Stops one past the limit so callers can tell "too many".
+ * `weekdays`. Callers bound `until` (validateRepeat refuses one past the limit).
  */
 export function seriesDates(start, until, weekdays) {
   const out = [];
   if (weekdayOf(start) === null || weekdayOf(until) === null || !weekdays?.length) return out;
   const want = new Set(weekdays.map(Number));
-  for (let d = start; d <= until && out.length <= LIMITS.seriesMaxDates; d = addDays(d, 1)) {
+  for (let d = start; d <= until; d = addDays(d, 1)) {
     if (want.has(weekdayOf(d))) out.push(d);
   }
   return out;
@@ -773,27 +786,41 @@ export function repeatLabel(weekdays, { long = false } = {}) {
 /** The IST weekdays a set of gatherings fall on — for repeatLabel(). */
 export const weekdaysOf = (rows) => [...new Set(rows.map((o) => weekdayOf(isoToIstParts(o.starts_at).date)))];
 
+export const SERIES_TOO_FAR = `Up to ${LIMITS.seriesMaxMonths} months ahead at a time — pick an earlier last date. You can add more dates later.`;
+
 /**
  * The repeat part of the editor → { errors, dates }. `form.repeat` is 'once' or
- * 'weekly'; weekly needs days and an end date, and gives min..seriesMaxDates
- * dates — 2 for a new series; 1 when changing an existing one's later dates.
+ * 'weekly'; weekly needs days and an end date, and gives at least `min` dates —
+ * 2 for a new series; 1 when changing an existing one's later dates. The last
+ * date can be up to seriesMaxMonths after the first (`maxUntil` lets a class
+ * already set further out keep its last date: the limit never takes dates off).
  */
-export function validateRepeat(form, { min = 2 } = {}) {
+export function validateRepeat(form, { min = 2, maxUntil = seriesMaxUntil(form.startDate) } = {}) {
   const errors = {};
   if (form.repeat !== 'weekly') return { errors, dates: [form.startDate] };
   if (!form.weekdays?.length) errors.repeat = 'Pick at least one day.';
   else if (!DATE_RE.test(form.untilDate || '')) errors.repeat = 'Pick the last date.';
   else if (form.untilDate < form.startDate) errors.repeat = 'The last date comes after the first.';
-  else if (daysBetween(form.startDate, form.untilDate) > LIMITS.seriesMaxWeeks * 7) {
-    errors.repeat = `Up to ${LIMITS.seriesMaxWeeks} weeks ahead at a time.`;
-  }
+  else if (maxUntil && form.untilDate > maxUntil) errors.repeat = SERIES_TOO_FAR;
   if (errors.repeat) return { errors, dates: [] };
   const dates = seriesDates(form.startDate, form.untilDate, form.weekdays);
   if (dates.length < min) {
     errors.repeat = min > 1 ? 'That gives only one date — choose “Once”, or more days.' : 'None of those days fall before the last date. Pick a later one.';
   }
-  else if (dates.length > LIMITS.seriesMaxDates) errors.repeat = `That’s more than ${LIMITS.seriesMaxDates} dates — pick an earlier last date.`;
   return { errors, dates };
+}
+
+/** A class's dates by month, for the editor: [{ month: 'December 2026', days: [{ date, label: 'Tue 2' }] }]. */
+export function datesByMonth(dates) {
+  const out = [];
+  for (const date of dates) {
+    const at = new Date(istToIso(date, '12:00'));
+    const month = monthFmt.format(at);
+    const p = parts(labelFmt, at);
+    if (out[out.length - 1]?.month !== month) out.push({ month, days: [] });
+    out[out.length - 1].days.push({ date, label: `${p.weekday} ${p.day}` });
+  }
+  return out;
 }
 
 /**
@@ -881,6 +908,59 @@ export function collapseSeries(items) {
   }
   for (const e of seen.values()) e.repeat = repeatLabel(weekdaysOf(e.dates));
   return out;
+}
+
+// ── Search and organisers (/sanctuary's search, the home page's organisers) ──
+
+/** What a search compares: lower case, accents off, spaces squeezed. */
+export function searchText(s) {
+  return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+}
+
+const searchWords = (query) => searchText(query).split(' ').filter(Boolean);
+const hasAll = (words, ...fields) => {
+  const hay = searchText(fields.filter(Boolean).join(' '));
+  return words.every((w) => hay.includes(w));
+};
+
+/**
+ * Does an event match what was typed? Every word must appear somewhere in its
+ * title, description, place, organiser's name or kind ("yoga linda" finds
+ * Linda's yoga). An empty search matches everything.
+ */
+export function eventMatches(o, query) {
+  const words = searchWords(query);
+  if (!words.length) return true;
+  return hasAll(words, o.title, o.description, o.location, o.host_name, kindLabel(o.kind));
+}
+
+/**
+ * The organisers behind a list of events, in the order they first appear:
+ * [{ id, display_name, avatar_path, upcoming }] — the shape sanctuary_organisers()
+ * gives, less tagline and place. `upcoming` counts a weekly class once. Used
+ * until that function exists (listOrganisers() → null).
+ */
+export function organisersFromListings(rows) {
+  const byId = new Map();
+  for (const o of collapseSeries(rows || [])) {
+    if (!o.host_id || !o.host_name) continue;
+    const h = byId.get(o.host_id);
+    if (h) { h.upcoming += 1; continue; }
+    byId.set(o.host_id, { id: o.host_id, display_name: o.host_name, avatar_path: o.host_avatar_path || null, upcoming: 1 });
+  }
+  return [...byId.values()];
+}
+
+/**
+ * The organisers a search finds: by their own name, words or place, or because
+ * they run one of the events it found (`found` — the events already matched).
+ * An empty search finds them all.
+ */
+export function organisersMatching(organisers, found, query) {
+  const words = searchWords(query);
+  if (!words.length) return organisers;
+  const running = new Set((found || []).map((o) => o.host_id));
+  return organisers.filter((h) => running.has(h.id) || hasAll(words, h.display_name, h.tagline, h.place_name));
 }
 
 /**

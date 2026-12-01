@@ -135,9 +135,10 @@ const STATIC_ROUTES = [
     title: 'Events, Classes & Workshops in Auroville | Conscious Sanctuary',
     description: 'Yoga and movement classes, workshops and gatherings at Conscious Sanctuary beside Conscious Cafe on Auroville Road. See what’s on and reserve a place.' },
   // Booking the ice bath / sauna. Its return page (/sanctuary/restore/booked) is per-order and noindex.
+  // Same words as seoData.js: true while the page says "Coming soon" and once booking opens.
   { path: '/sanctuary/restore', priority: '0.7', changefreq: 'weekly',
-    title: 'Book the Ice Bath & Ayurvedic Sauna in Auroville | Conscious Sanctuary',
-    description: 'Book a time for the ice bath, the Ayurvedic sauna, or a contrast session of both at Conscious Sanctuary on Auroville Road. Shared slots, pay online with PhonePe.' },
+    title: 'Ice Bath & Ayurvedic Sauna in Auroville | Conscious Sanctuary',
+    description: 'The ice bath, the Ayurvedic sauna, or a contrast session of both, at Conscious Sanctuary on Auroville Road, beside Conscious Café.' },
   { path: '/delivery', priority: '0.6', changefreq: 'monthly',
     title: 'Food Delivery Auroville | Conscious Cafe Online Order',
     description: 'Order healthy vegetarian & vegan food delivery from Conscious Cafe Auroville. Fresh, consciously sourced non-processed meals delivered to your door. Serving Auroville and nearby areas.' },

@@ -6,7 +6,7 @@ import ProductGrid from './ProductGrid';
 import { useAuth } from '../../../context/AuthContext';
 
 jest.mock('../../../context/AuthContext', () => ({ useAuth: jest.fn() }));
-jest.mock('../../../services/sanctuaryService', () => ({ listGatherings: () => new Promise(() => {}), imageUrl: () => '' }));
+jest.mock('../../../services/sanctuaryService', () => ({ listGatherings: () => new Promise(() => {}), listOrganisers: () => new Promise(() => {}), imageUrl: () => '' }));
 
 global.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -48,7 +48,13 @@ test('with the menu loaded, the regulars’ plates sit inside the café section'
 test('every way to be well that has a page links to it; the ice bath link says what it does', () => {
   mount([]);
   const links = [...el.querySelectorAll('.home-strand-link')].map((b) => b.textContent);
-  expect(links).toEqual(['View the menu', 'See the yoga shala', 'Book a session', 'See what’s on']);
+  expect(links).toEqual(['View the menu', 'See the yoga shala', 'See what’s coming', 'See what’s on']);
+});
+
+test('the ice bath and sauna say coming soon, not open, until booking opens', () => {
+  mount([]);
+  const restore = [...el.querySelectorAll('.home-strand')].find((li) => li.textContent.includes('Ice bath & Ayurvedic sauna'));
+  expect(restore.querySelector('.home-strand-status').textContent).toBe('Coming soon');
 });
 
 test('the closing invitation: sign-in for organisers coming back, their events once signed in', () => {

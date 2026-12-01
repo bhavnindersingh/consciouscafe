@@ -33,7 +33,7 @@ const MM_ITEMS = [
   { id: 'home',   label: 'Home',      note: 'The kitchen, the ethos',  path: '/' },
   { id: 'menu',   label: 'Menu',      note: 'A season, plated',         path: '/menu' },
   { id: 'sanctuary', label: 'Sanctuary', note: 'Classes · workshops · events', path: '/sanctuary' },
-  { id: 'restore', label: 'Ice bath & sauna', note: 'Cold, heat or both', path: '/sanctuary/restore' },
+  { id: 'restore', label: 'Ice bath & sauna', note: 'Coming soon', path: '/sanctuary/restore' },
   { id: 'story',  label: 'Story',     note: 'Why we cook this way',     path: '/about' },
   { id: 'visit',  label: 'Visit',     note: 'Auroville Road',           path: '/visit' },
 ];

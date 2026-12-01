@@ -4,12 +4,13 @@ import {
   validateRsvp, validateOffering, emptyOfferingForm, offeringToForm, duplicateForm,
   splitHostOfferings, seatsTaken, rsvpErrorMessage, googleCalendarUrl, isUuid, canPublish,
   cleanEmail, cleanCode, authErrorKind,
-  weekdayOf, addDays, seriesDates, repeatLabel, weekdaysOf, validateRepeat, seriesRows, seriesSummary,
+  weekdayOf, addDays, addMonths, seriesMaxUntil, datesByMonth, seriesDates, repeatLabel, weekdaysOf, validateRepeat, seriesRows, seriesSummary,
   durationMinutes, durationLabel, parseVideoLink, safeHttpsLink, elsewhere, mapsUrl, collapseSeries, groupHostSeries, istToday, shiftMonth, monthTitle, monthGrid, byDay,
   inHouse, withWhere, looksLikeSanctuary, roomWindow, roomClashes, roomTakenMessage,
   notYetPublic, profileGaps, listWords, hostEventState, hostStateCounts, seriesChange,
   eventPhotos, formPhotos, withPhotos, movePhoto, coverPhoto, hasCover, COVER_NEEDED,
   coverScale, clampPan, cropRect, framedSize, reviewSoon,
+  searchText, eventMatches, organisersFromListings, organisersMatching,
 } from './sanctuary';
 import { OFFERING_KINDS, RSVP_ERROR_COPY, HOST_AUTH_COPY, LIMITS } from '../constants/sanctuary';
 
@@ -590,8 +591,32 @@ describe('weekly series', () => {
     expect(validateRepeat({ ...base, untilDate: '' }).errors.repeat).toMatch(/last date/);
     expect(validateRepeat({ ...base, untilDate: '2026-11-01' }).errors.repeat).toMatch(/after the first/);
     expect(validateRepeat({ ...base, untilDate: '2026-11-12' }).errors.repeat).toMatch(/only one date/);
-    expect(validateRepeat({ ...base, untilDate: '2027-12-01' }).errors.repeat).toMatch(/26 weeks/);
-    expect(validateRepeat({ ...base, weekdays: [1, 2, 3, 4, 5, 6, 0], untilDate: '2027-01-30' }).errors.repeat).toMatch(/more than 26/);
+    // one rule, in time: up to 3 months after the first date, however many days
+    expect(validateRepeat({ ...base, untilDate: '2027-02-10' }).errors).toEqual({});
+    expect(validateRepeat({ ...base, untilDate: '2027-02-11' }).errors.repeat).toMatch(/^Up to 3 months ahead at a time .* add more dates later\.$/);
+    const daily = validateRepeat({ ...base, weekdays: [1, 2, 3, 4, 5, 6, 0], untilDate: '2027-02-10' });
+    expect(daily.errors).toEqual({});
+    expect(daily.dates).toHaveLength(93);
+    // a class already set further out keeps its last date: the limit never takes dates off
+    expect(validateRepeat({ ...base, untilDate: '2027-05-04' }, { min: 1, maxUntil: '2027-05-04' }).errors).toEqual({});
+  });
+
+  test('addMonths keeps the day, or a short month’s last one', () => {
+    expect(addMonths('2026-11-10', 3)).toBe('2027-02-10');
+    expect(addMonths('2026-11-30', 3)).toBe('2027-02-28');
+    expect(addMonths('2027-11-30', 3)).toBe('2028-02-29');
+    expect(addMonths('2026-12-31', 1)).toBe('2027-01-31');
+    expect(addMonths('nope', 3)).toBe('');
+    expect(seriesMaxUntil('2026-11-10')).toBe('2027-02-10');
+  });
+
+  test('datesByMonth: each month once, its days under it', () => {
+    expect(datesByMonth(['2026-11-24', '2026-12-01', '2026-12-08', '2027-01-05'])).toEqual([
+      { month: 'November 2026', days: [{ date: '2026-11-24', label: 'Tue 24' }] },
+      { month: 'December 2026', days: [{ date: '2026-12-01', label: 'Tue 1' }, { date: '2026-12-08', label: 'Tue 8' }] },
+      { month: 'January 2027', days: [{ date: '2027-01-05', label: 'Tue 5' }] },
+    ]);
+    expect(datesByMonth([])).toEqual([]);
   });
 
   test('seriesRows: same IST times on every date; a multi-day span is kept', () => {
@@ -878,5 +903,59 @@ describe('the framing tool’s geometry: every photo cut to 4:5, always covering
   test('saved at 1080 × 1350 at most, and never blown up past the photo’s own pixels', () => {
     expect(framedSize({ sw: 1600, sh: 2000 })).toEqual({ width: 1080, height: 1350 });
     expect(framedSize({ sw: 720, sh: 900 })).toEqual({ width: 720, height: 900 });
+  });
+});
+
+describe('search and organisers', () => {
+  const ev = (id, extra = {}) => ({
+    id, kind: 'class', title: 'Morning hatha yoga', description: 'Slow, steady practice.',
+    location: 'Conscious Sanctuary, Auroville Road', host_id: 'h-linda', host_name: 'Linda Mercy', ...extra,
+  });
+
+  test('searchText lower-cases, drops accents and squeezes spaces', () => {
+    expect(searchText('  Café   Créme ')).toBe('cafe creme');
+    expect(searchText(null)).toBe('');
+  });
+
+  test('every word typed must appear somewhere: title, description, place, organiser or kind', () => {
+    const o = ev('a');
+    expect(eventMatches(o, '')).toBe(true);
+    expect(eventMatches(o, 'YOGA')).toBe(true);
+    expect(eventMatches(o, 'yoga linda')).toBe(true); // title + organiser
+    expect(eventMatches(o, 'steady')).toBe(true); // description
+    expect(eventMatches(o, 'auroville')).toBe(true); // place
+    expect(eventMatches(o, 'class')).toBe(true); // kind
+    expect(eventMatches(o, 'yoga bhuvi')).toBe(false);
+    expect(eventMatches(ev('b', { title: 'Kirtan évening' }), 'evening')).toBe(true);
+  });
+
+  test('organisers behind the listings: once each, a weekly class counted once, nameless rows skipped', () => {
+    const rows = [
+      ev('a', { series_id: 's1', host_avatar_path: 'h-linda/me.jpg' }),
+      ev('b', { series_id: 's1' }),
+      ev('c', { host_id: 'h-bhuvi', host_name: 'Bhuvi' }),
+      ev('d'),
+      ev('e', { host_id: null, host_name: null }),
+    ];
+    expect(organisersFromListings(rows)).toEqual([
+      { id: 'h-linda', display_name: 'Linda Mercy', avatar_path: 'h-linda/me.jpg', upcoming: 2 },
+      { id: 'h-bhuvi', display_name: 'Bhuvi', avatar_path: null, upcoming: 1 },
+    ]);
+    expect(organisersFromListings(null)).toEqual([]);
+  });
+
+  test('a search finds organisers by name, tagline or place, or by an event of theirs it found', () => {
+    const orgs = [
+      { id: 'h-linda', display_name: 'Linda Mercy', tagline: 'Yoga and sound', place_name: 'Auroville' },
+      { id: 'h-bhuvi', display_name: 'Bhuvi', tagline: 'Dance', place_name: 'Pondicherry' },
+      { id: 'h-kavas', display_name: 'Kavas Conscious Living', tagline: null, place_name: null },
+    ];
+    expect(organisersMatching(orgs, [], '')).toBe(orgs);
+    expect(organisersMatching(orgs, [], 'kavas').map((h) => h.id)).toEqual(['h-kavas']);
+    expect(organisersMatching(orgs, [], 'pondicherry').map((h) => h.id)).toEqual(['h-bhuvi']);
+    expect(organisersMatching(orgs, [], 'sound').map((h) => h.id)).toEqual(['h-linda']);
+    // found through an event they run, though nothing of theirs says "kirtan"
+    expect(organisersMatching(orgs, [{ host_id: 'h-bhuvi' }], 'kirtan').map((h) => h.id)).toEqual(['h-bhuvi']);
+    expect(organisersMatching(orgs, [], 'nobody')).toEqual([]);
   });
 });

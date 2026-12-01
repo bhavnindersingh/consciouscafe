@@ -1,0 +1,66 @@
+/* ─────────────────────────────────────────────────────────────────────────
+   Organisers, each a link to their page (OrganiserList.js).
+
+   Its own sheet, `orgl-` classes only: the home page draws these and doesn't
+   load sanctuary.css. Tokens from styles/variables.css.
+
+   Cards (the home page's newest organisers): photo, name, a few words about
+   them, what's coming up, "Visit organiser profile". Compact (beside
+   /sanctuary's search): a row of photos and names, sideways on a phone.
+   ───────────────────────────────────────────────────────────────────────── */
+
+.orgl {
+  list-style: none; margin: 0; padding: 0;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: clamp(12px, 2vw, 20px);
+}
+.orgl > li { display: flex; min-width: 0; }
+
+.orgl-item {
+  flex: 1; display: flex; gap: 16px; align-items: flex-start; min-width: 0;
+  padding: 16px; background: #fffefb; color: var(--ink); text-decoration: none;
+  border: 1px solid var(--line);
+}
+.orgl-item:focus-visible { outline: 2px solid var(--forest); outline-offset: 2px; }
+
+/* the photo, or the initial in a forest ring */
+.orgl-face {
+  flex: none; width: 56px; height: 56px; border-radius: 50%; overflow: hidden;
+  display: grid; place-items: center;
+  border: 1px solid var(--forest); background: var(--paper); color: var(--forest);
+  font-family: var(--display); font-size: var(--fs-title); line-height: 1;
+}
+.orgl-face.has-photo { border-color: var(--line); }
+.orgl-face img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+.orgl-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding-top: 4px; }
+.orgl-name { font-family: var(--serif); font-size: var(--fs-read); line-height: 1.25; overflow-wrap: anywhere; }
+.orgl-about {
+  font-family: var(--ui); font-size: var(--fs-sm); line-height: 1.4; color: var(--ink-soft);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.orgl-meta { font-family: var(--ui); font-size: var(--fs-sm); line-height: 1.4; color: var(--ink-mute); }
+.orgl-go {
+  margin-top: 4px; font-family: var(--ui); font-size: var(--fs-sm); line-height: 1.4; color: var(--forest);
+  text-decoration: underline; text-underline-offset: 4px;
+}
+
+/* compact: photos and names in a row */
+.orgl.is-compact { display: flex; flex-wrap: wrap; gap: 8px; }
+.orgl.is-compact .orgl-item { align-items: center; gap: 12px; padding: 4px 16px 4px 4px; min-height: 48px; background: #fffdf8; }
+.orgl.is-compact .orgl-face { width: 38px; height: 38px; font-size: var(--fs-ui); }
+.orgl.is-compact .orgl-text { padding-top: 0; }
+.orgl.is-compact .orgl-name { font-family: var(--ui); font-size: var(--fs-ui); line-height: 1.2; white-space: nowrap; }
+
+@media (hover: hover) {
+  .orgl-item:hover { border-color: var(--forest); }
+}
+
+@media (max-width: 600px) {
+  /* room above and below, so a focus ring isn't cut off by the scroller */
+  .orgl.is-compact {
+    flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
+    margin: -4px calc(-1 * var(--gutter)) -4px -4px; padding: 4px var(--gutter) 4px 4px;
+  }
+  .orgl.is-compact::-webkit-scrollbar { display: none; }
+  .orgl.is-compact > li { flex: none; }
+}
