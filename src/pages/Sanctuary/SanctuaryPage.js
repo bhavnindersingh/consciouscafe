@@ -7,7 +7,8 @@ import { useAuth } from '../../context/AuthContext';
 import { organiserLabel } from '../../utils/account';
 import { OFFERING_KINDS } from '../../constants/sanctuary';
 import { filterByKind, groupByMonth, collapseSeries, inHouse } from '../../utils/sanctuary';
-import { Reveal, GatheringRow, PageSkeleton, onRadioKeys, tabStop } from './parts';
+import { Reveal, PageSkeleton, onRadioKeys, tabStop } from './parts';
+import EventCard from './EventCard';
 import CalendarView from './CalendarView';
 import SanctuaryHero from './SanctuaryHero';
 import Curation from './Curation';
@@ -139,10 +140,11 @@ const SanctuaryPage = () => {
           <CalendarView items={dated} />
         ) : (
           groups.map((g) => (
-            <div className="sn-month" key={g.key}>
+            <div className="sn-month is-cards" key={g.key}>
               <h3 className="sn-month-h">{g.key}</h3>
-              <ul className="sn-list">
-                {g.items.map((o) => <li key={o.id}><GatheringRow o={o} /></li>)}
+              {/* the curation's grid of cards (three across, one on a phone): what and when, the photos, then price, places and Reserve */}
+              <ul className="sn-cards evc-aligned">
+                {g.items.map((o) => <li key={o.id}><EventCard o={o} heading="h4" /></li>)}
               </ul>
             </div>
           ))
@@ -157,7 +159,7 @@ const SanctuaryPage = () => {
           <Reveal delay={2} as="p" className="lede">
             A class, a weekend workshop, a sound circle — in the Sanctuary, or at your own space around
             Auroville for Linda’s curation. Sign in, make your organiser profile, and send us your events;
-            our team looks at each one before it goes live.
+            the Conscious team looks at each one before it goes live.
           </Reveal>
           <Reveal delay={3}>
             <div className="sn-band-acts">

@@ -94,7 +94,7 @@ const missingColumn = (e) => /PGRST204|42703/.test(`${e?.code || ''}`) || /colum
 
 /**
  * Ask to organise. The database forces status 'requested' and takes the email
- * from the sign-in. `intro` is their introduction to our team — private, its own
+ * from the sign-in. `intro` is their introduction to the Conscious team — private, its own
  * column (POS 20261130000000), never the profile's public `bio`. Before that
  * migration is applied the request is sent without it (it still reaches us,
  * with their name, email, phone and link) — never written into bio instead.
@@ -160,18 +160,44 @@ export async function getMyGathering(id) {
   return unwrap(await supabase.from('sanctuary_offerings').select('*').eq('id', id).maybeSingle());
 }
 
+/*
+ * An event's other photos (`gallery_paths`, POS 20261201000000). Until that
+ * migration is applied the table has no such column and the RPC no such
+ * argument, so a save that names it is refused whole. Each write below then
+ * goes again without it — the event is saved with its cover photo — and calls
+ * `onPhotosLeftOut` when that dropped photos the organiser had added, so the
+ * editor can say so. Nothing is ever written somewhere else instead.
+ */
+const withoutGallery = ({ gallery_paths: _left, ...row }) => row;
+const hasGallery = (row) => Array.isArray(row.gallery_paths) && row.gallery_paths.length > 0;
+// PostgREST can't find the function with these arguments: the migration isn't applied yet.
+const missingFunction = (e) => /PGRST202|42883/.test(`${e?.code || ''}`) || /could not find the function/i.test(e?.message || '');
+
 /** Insert (no id) or update. `row` uses DB column names — see validateOffering(). */
-export async function saveGathering(hostId, row, id = null) {
-  const q = id
-    ? supabase.from('sanctuary_offerings').update(row).eq('id', id)
-    : supabase.from('sanctuary_offerings').insert({ ...row, host_id: hostId });
-  return unwrap(await q.select('*').single());
+export async function saveGathering(hostId, row, id = null, { onPhotosLeftOut } = {}) {
+  const write = (r) => (id
+    ? supabase.from('sanctuary_offerings').update(r).eq('id', id)
+    : supabase.from('sanctuary_offerings').insert({ ...r, host_id: hostId })).select('*').single();
+  const first = await write(row);
+  if (first.error && 'gallery_paths' in row && missingColumn(first.error)) {
+    const saved = unwrap(await write(withoutGallery(row)));
+    if (hasGallery(row)) onPhotosLeftOut?.();
+    return saved;
+  }
+  return unwrap(first);
 }
 
 /** A weekly series in one insert (all or nothing). `rows` from seriesRows(). */
-export async function createSeries(hostId, rows) {
-  return unwrap(await supabase.from('sanctuary_offerings')
-    .insert(rows.map((r) => ({ ...r, host_id: hostId }))).select('id')) || [];
+export async function createSeries(hostId, rows, { onPhotosLeftOut } = {}) {
+  const write = (list) => supabase.from('sanctuary_offerings')
+    .insert(list.map((r) => ({ ...r, host_id: hostId }))).select('id');
+  const first = await write(rows);
+  if (first.error && rows.some((r) => 'gallery_paths' in r) && missingColumn(first.error)) {
+    const saved = unwrap(await write(rows.map(withoutGallery))) || [];
+    if (rows.some(hasGallery)) onPhotosLeftOut?.();
+    return saved;
+  }
+  return unwrap(first) || [];
 }
 
 /**
@@ -179,8 +205,8 @@ export async function createSeries(hostId, rows) {
  * on takes `value`'s details and its IST start time and length; each keeps its
  * own day. Returns how many dates changed.
  */
-export async function updateSeries(seriesId, fromIso, value, startTime, minutes) {
-  return unwrap(await supabase.rpc('sanctuary_update_series', {
+export async function updateSeries(seriesId, fromIso, value, startTime, minutes, { onPhotosLeftOut } = {}) {
+  const args = {
     p_series_id: seriesId,
     p_from: fromIso,
     p_kind: value.kind,
@@ -195,7 +221,17 @@ export async function updateSeries(seriesId, fromIso, value, startTime, minutes)
     p_video_url: value.video_url,
     p_video_path: value.video_path,
     p_set_video: true,
-  }));
+  };
+  const first = await supabase.rpc('sanctuary_update_series', {
+    ...args, p_gallery_paths: value.gallery_paths || [], p_set_gallery: true,
+  });
+  // before 20261201000000 the function has no photo arguments: the dates keep their cover
+  if (first.error && missingFunction(first.error)) {
+    const n = unwrap(await supabase.rpc('sanctuary_update_series', args));
+    if (hasGallery(value)) onPhotosLeftOut?.();
+    return n;
+  }
+  return unwrap(first);
 }
 
 /** Move every date of a series that is `from` and not yet started to `to`. */

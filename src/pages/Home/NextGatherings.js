@@ -1,60 +1,23 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { listGatherings } from '../../services/sanctuaryService';
-import {
-  collapseSeries, dateBlock, formatWhen, kindLabel, inHouse, priceLabel, seatsLabel, isFull,
-} from '../../utils/sanctuary';
+import { collapseSeries, inHouse } from '../../utils/sanctuary';
+import EventCard from '../Sanctuary/EventCard';
 
 /* The home page's "What's on at the Sanctuary": the next few gatherings IN the
-   Sanctuary — the same rows the /sanctuary calendar shows (date, kind, title,
-   when, organiser, price and places), capped at a few, read from the live RPC.
+   Sanctuary — the same cards the /sanctuary calendar shows (EventCard: what and
+   when, the photos, then price, places and Reserve), capped at a few, read from
+   the live RPC. Here they stand side by side where there's room, since there
+   are never more than three.
    Events elsewhere (Linda's curation) aren't "at the Sanctuary": a line under
    the list counts them and links to them. The fetch waits until the section is
    near the viewport (or the browser is idle) so the hero's first paint never
    queues behind it; the shell renders at once with a reserved height, so
-   nothing below jumps when the rows arrive.
-   Styles: App.css, `home-next-*` (sanctuary.css only loads on /sanctuary). */
+   nothing below jumps when the cards arrive.
+   Styles: the card's are eventCard.css (its own sheet — sanctuary.css only
+   loads on /sanctuary); the section's are App.css, `home-next-*`. */
 
 const MAX_ROWS = 3;
-
-const Tile = ({ iso }) => {
-  const d = dateBlock(iso);
-  return (
-    <span className="home-tile" aria-hidden="true">
-      <span className="home-tile-dow">{d.weekday}</span>
-      <span className="home-tile-day">{d.day}</span>
-      <span className="home-tile-mon">{d.month}</span>
-    </span>
-  );
-};
-
-const Row = ({ o }) => {
-  const full = isFull(o);
-  return (
-    <li className="home-next-item">
-      <Link className="home-next-row" to={`/sanctuary/${o.id}`}>
-        <Tile iso={o.starts_at} />
-        <span className="home-next-main">
-          <span className="home-next-tags">
-            <span className={`home-next-kind is-${o.kind}`}>{kindLabel(o.kind)}</span>
-            {o.repeat && <span className="home-next-repeat">{o.repeat}</span>}
-          </span>
-          <span className="home-next-title">{o.title}</span>
-          <span className="home-next-meta">
-            {formatWhen(o.starts_at, o.ends_at)}
-            {o.host_name ? <> · with {o.host_name}</> : null}
-            {o.more ? <> · and {o.more} more {o.more === 1 ? 'date' : 'dates'}</> : null}
-          </span>
-        </span>
-        <span className="home-next-side">
-          <span className="home-next-price">{priceLabel(o.price_inr)}</span>
-          <span className={`home-next-seats${full ? ' is-full' : ''}`}>{seatsLabel(o.seats_left, o.capacity)}</span>
-          <span className="home-next-go">{full ? 'See details' : 'Reserve'}</span>
-        </span>
-      </Link>
-    </li>
-  );
-};
 
 /** Elsewhere around Auroville, in Linda's curation — only when there is some. */
 const Away = ({ count }) => (count > 0 ? (
@@ -128,8 +91,8 @@ export default function NextGatherings() {
 
       {status === 'ready' && items.length > 0 && (
         <>
-          <ul className="home-next-list">
-            {items.map((o) => <Row o={o} key={o.id} />)}
+          <ul className="evc-list evc-aligned home-next-cards">
+            {items.map((o) => <li key={o.id}><EventCard o={o} heading="h4" /></li>)}
           </ul>
           <Away count={away} />
         </>

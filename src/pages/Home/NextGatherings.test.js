@@ -34,7 +34,7 @@ async function mount() {
 test('empty calendar: a quiet note and the host link, no rows', async () => {
   listGatherings.mockResolvedValue([]);
   await mount();
-  expect(el.querySelectorAll('.home-next-row')).toHaveLength(0);
+  expect(el.querySelectorAll('.evc')).toHaveLength(0);
   expect(el.querySelector('.home-next-empty').textContent).toContain('Nothing on the Sanctuary’s calendar just yet');
   expect(el.querySelector('.home-next-empty a').getAttribute('href')).toBe('/sanctuary/host');
   expect(el.querySelector('.home-next-all').getAttribute('href')).toBe('/sanctuary');
@@ -44,11 +44,13 @@ test('one gathering reads as the next one and links to its page', async () => {
   listGatherings.mockResolvedValue([row('a')]);
   await mount();
   expect(el.querySelector('.home-next-h').textContent).toBe('Next at the Sanctuary');
-  const links = el.querySelectorAll('a.home-next-row');
-  expect(links).toHaveLength(1);
-  expect(links[0].getAttribute('href')).toBe('/sanctuary/a');
-  expect(links[0].textContent).toContain('Tue 10 Nov');
-  expect(links[0].textContent).toContain('with Asha');
+  const cards = el.querySelectorAll('.evc');
+  expect(cards).toHaveLength(1);
+  // the card's link is its title
+  expect(cards[0].querySelector('a.evc-link').getAttribute('href')).toBe('/sanctuary/a');
+  expect(cards[0].querySelector('a.evc-link').textContent).toBe('Gathering a');
+  expect(cards[0].textContent).toContain('Tue 10 Nov');
+  expect(cards[0].textContent).toContain('with Asha');
 });
 
 test('several: capped at three, a weekly series shown once with its other dates', async () => {
@@ -61,16 +63,16 @@ test('several: capped at three, a weekly series shown once with its other dates'
   ]);
   await mount();
   expect(el.querySelector('.home-next-h').textContent).toBe('What’s on at the Sanctuary');
-  const links = [...el.querySelectorAll('a.home-next-row')].map((a) => a.getAttribute('href'));
+  const links = [...el.querySelectorAll('.evc a.evc-link')].map((a) => a.getAttribute('href'));
   expect(links).toEqual(['/sanctuary/s1', '/sanctuary/b', '/sanctuary/c']);
-  expect(el.querySelector('.home-next-row').textContent).toContain('and 1 more date');
-  expect(el.querySelector('.home-next-repeat').textContent).toBe('Every Tue & Thu');
+  expect(el.querySelector('.evc').textContent).toContain('and 1 more date');
+  expect(el.querySelector('.evc-repeat').textContent).toBe('Every Tue & Thu');
 });
 
 test('error: a short line and the calendar link, nothing thrown', async () => {
   listGatherings.mockRejectedValue(new Error('offline'));
   await mount();
-  expect(el.querySelectorAll('.home-next-row')).toHaveLength(0);
+  expect(el.querySelectorAll('.evc')).toHaveLength(0);
   expect(el.querySelector('.home-next-error').textContent).toContain('didn’t load');
   expect(el.querySelector('.home-next-error a').getAttribute('href')).toBe('/sanctuary');
 });
@@ -86,13 +88,14 @@ test('only the Sanctuary’s own events, capped after filtering; the rest counte
     row('d', { starts_at: '2026-11-14T01:30:00Z', ends_at: '2026-11-14T02:45:00Z' }),
   ]);
   await mount();
-  const links = [...el.querySelectorAll('a.home-next-row')];
-  expect(links.map((a) => a.getAttribute('href'))).toEqual(['/sanctuary/a', '/sanctuary/b', '/sanctuary/c']);
-  expect(links[0].querySelector('.home-next-price').textContent).toBe('₹500');
-  expect(links[0].querySelector('.home-next-seats').textContent).toBe('Last 3 places');
-  expect(links[0].querySelector('.home-next-go').textContent).toBe('Reserve');
-  expect(links[1].querySelector('.home-next-seats').classList.contains('is-full')).toBe(true);
-  expect(links[1].querySelector('.home-next-go').textContent).toBe('See details');
+  const cards = [...el.querySelectorAll('.evc')];
+  expect(cards.map((c) => c.querySelector('a.evc-link').getAttribute('href'))).toEqual(['/sanctuary/a', '/sanctuary/b', '/sanctuary/c']);
+  // price, places and the way in, along the card's lower edge
+  expect(cards[0].querySelector('.evc-foot .evc-price').textContent).toBe('₹500');
+  expect(cards[0].querySelector('.evc-foot .evc-seats').textContent).toBe('Last 3 places');
+  expect(cards[0].querySelector('.evc-foot .evc-go').textContent).toBe('Reserve');
+  expect(cards[1].querySelector('.evc-seats').classList.contains('is-full')).toBe(true);
+  expect(cards[1].querySelector('.evc-go').textContent).toBe('See details');
   const awayLine = el.querySelector('.home-next-away');
   expect(awayLine.textContent).toContain('2 more events');
   expect(awayLine.querySelector('a').getAttribute('href')).toBe('/sanctuary#curation');
@@ -101,7 +104,7 @@ test('only the Sanctuary’s own events, capped after filtering; the rest counte
 test('nothing in the Sanctuary but some elsewhere: the empty note, and the way to them', async () => {
   listGatherings.mockResolvedValue([row('x1', { at_sanctuary: false, location: 'Pondy Bazaar' })]);
   await mount();
-  expect(el.querySelectorAll('.home-next-row')).toHaveLength(0);
+  expect(el.querySelectorAll('.evc')).toHaveLength(0);
   expect(el.querySelector('.home-next-empty').textContent).toContain('Nothing on the Sanctuary’s calendar just yet');
   expect(el.querySelector('.home-next-away').textContent).toContain('1 more event in');
 });

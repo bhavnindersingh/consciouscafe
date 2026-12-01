@@ -101,6 +101,37 @@ describe('a visitor', () => {
     expect(href('.sn-hostpage-list .btn')).toBe('/sanctuary');
   });
 
+  // The grid puts "Coming up" in column two on a wide screen; on one column (and
+  // to Tab and a screen reader) it reads in source order — so the order is the point.
+  const before = (a, b) => Boolean($(a).compareDocumentPosition($(b)) & Node.DOCUMENT_POSITION_FOLLOWING);
+  test('something on: what’s coming up reads right after who they are, before their words', async () => {
+    await open({ ...full, gallery_paths: [`${HOST}/g1.jpg`] }, { rows: [event] });
+    expect(before('.sn-org-head', '.sn-org-coming')).toBe(true);
+    expect(before('.sn-org-coming', '.sn-org-bio')).toBe(true);
+    expect($('.sn-org-coming .sn-row').classList.contains('compact')).toBe(true);
+  });
+
+  test('nothing on: the empty list comes after their words and photos, not first', async () => {
+    await open({ ...full, gallery_paths: [`${HOST}/g1.jpg`] });
+    expect(before('.sn-org-gallery', '.sn-org-coming')).toBe(true);
+    expect($('.sn-org-coming').classList.contains('is-empty')).toBe(true);
+  });
+
+  test('no profile photo: no placeholder circle — the name starts the page', async () => {
+    await open(thin);
+    expect($('.sn-org-avatar')).toBeNull();
+    expect(text('h1')).toBe('Nandhini Ravi');
+  });
+
+  test('the place opens a map, and says it leaves the site', async () => {
+    await open({ ...full, place_name: 'Pottery shed', place_address: 'Auroville' });
+    const a = $('.sn-org-links a');
+    expect(a.getAttribute('target')).toBe('_blank');
+    expect(a.textContent).toContain('Pottery shed, Auroville');
+    expect(a.textContent).toContain('(opens a map)');
+    expect(a.querySelector('[aria-hidden="true"]:not(svg)').textContent).toBe('↗');
+  });
+
   test('another signed-in person sees the public page, not the organiser’s', async () => {
     signedInAs('someone-else');
     await open(full);

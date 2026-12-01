@@ -121,7 +121,7 @@ function SignedOut() {
 
 // where they stand with us, said the way the header's menu says it (organiserLabel)
 const ORG_LINE = {
-  requested: 'Your introduction is with our team.',
+  requested: 'Your introduction is with the Conscious team.',
   paused: 'Your organising is paused for now.',
   declined: 'We couldn’t take your request on this time.',
 };

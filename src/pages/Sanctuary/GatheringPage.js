@@ -5,10 +5,12 @@ import { breadcrumb } from '../../utils/seoData';
 import { getGathering, reservePlaces, imageUrl, listSeriesDates } from '../../services/sanctuaryService';
 import { LIMITS } from '../../constants/sanctuary';
 import {
-  formatWhen, formatWhenLong, formatDay, formatTimes, priceLabel, isFree, isFull, seatsLabel, rsvpState, validateRsvp,
-  rsvpErrorMessage, googleCalendarUrl, isUuid, kindLabel, repeatLabel, weekdaysOf, inHouse, mapsUrl,
+  formatWhen, formatDay, formatTimes, priceLabel, isFree, isFull, seatsLabel, rsvpState, validateRsvp,
+  rsvpErrorMessage, googleCalendarUrl, isUuid, kindLabel, repeatLabel, weekdaysOf, inHouse, mapsUrl, eventPhotos, whenParts,
 } from '../../utils/sanctuary';
 import { KindTag, Field, GatheringVideo, PinnedBar, scrollToEl, PageSkeleton, useFieldErrors } from './parts';
+import { PhotoCarousel } from './EventCard';
+import { GoogleButton } from './SignInCard';
 import { useAccountPrefill } from '../../hooks/useAccountPrefill';
 import { useAuth } from '../../context/AuthContext';
 import SignedInAs from '../../components/auth/SignedInAs';
@@ -23,18 +25,61 @@ const CLOSED_COPY = {
   full: ['Every place is taken.', 'Message us on WhatsApp to hear if a place opens up.'],
 };
 
-function RsvpForm({ gathering, onDone }) {
+/**
+ * Google takes the visitor off the site and brings them back to this page; this
+ * note (this tab only) puts them back in the form they left. It names the
+ * event and goes stale, so a sign-in that ends somewhere else — a cancelled
+ * Google screen, a fallback to the home page — never opens a form later.
+ */
+const BACK_KEY = 'sn-reserve-google';
+const BACK_FOR_MS = 15 * 60e3;
+export const googleReturn = {
+  mark: (id) => { try { sessionStorage.setItem(BACK_KEY, JSON.stringify({ id, at: Date.now() })); } catch (e) { /* private mode */ } },
+  is: (id) => {
+    try {
+      const v = JSON.parse(sessionStorage.getItem(BACK_KEY) || 'null');
+      return Boolean(v) && v.id === id && Date.now() - v.at < BACK_FOR_MS;
+    } catch (e) { return false; }
+  },
+  clear: () => { try { sessionStorage.removeItem(BACK_KEY); } catch (e) { /* private mode */ } },
+};
+
+/**
+ * The booking form, shown once the visitor asks for it. `ask` moves them into
+ * it: { to: 'head' } (they pressed Reserve — focus its heading, so a phone's
+ * keyboard doesn't cover the Google button) or { to: 'field' } (back from
+ * Google — the first field still empty, usually the phone).
+ */
+function RsvpForm({ gathering, onDone, ask, panel }) {
   const maxSeats = gathering.capacity == null ? LIMITS.seatsPerRsvp : Math.min(LIMITS.seatsPerRsvp, gathering.seats_left);
   const [form, setForm] = useState({ name: '', phone: '', email: '', seats: 1 });
   // Signed in: the account's email, fixed, so the place shows under Your
   // account, and its name; both go again on sign-out. (The booking also
   // carries their user_id — sanctuary_rsvp() reads it from the session.)
-  const { accountEmail } = useAccountPrefill(setForm);
+  const { accountEmail, accountName } = useAccountPrefill(setForm);
+  // Back from Google the session is still being made: nothing about signing in
+  // is drawn (no Google button, no email field) until it's known.
+  const { loading: authLoading } = useAuth();
   const [failure, setFailure] = useState(null);
   const [busy, setBusy] = useState(false);
+  const head = useRef(null);
   // blur-first: a field is checked when it's left, and its error goes as soon as it's edited
   const { errors, blur, clear, all } = useFieldErrors((f) => validateRsvp(f, maxSeats), form);
   const set = (k) => (e) => { setForm((f) => ({ ...f, [k]: e.target.value })); clear(k); };
+
+  const formRef = useRef(form);
+  formRef.current = form;
+  useEffect(() => {
+    if (!ask || authLoading) return;
+    // the account's name counts as filled — the prefill lands a render later
+    const f = formRef.current;
+    const first = !f.name.trim() && !accountName ? 'name' : !f.phone.trim() ? 'phone' : 'seats';
+    const target = ask.to === 'field' ? document.getElementById(`sn-r-${first}`) : head.current;
+    target?.focus({ preventScroll: true });
+    // bring the panel to the top unless it's already where the eye is (a sticky panel on a wide screen)
+    const top = panel.current?.getBoundingClientRect().top ?? 0;
+    if (top < 0 || top > window.innerHeight * 0.4) scrollToEl(panel.current);
+  }, [ask, authLoading]); // panel and accountName are read as they are then
 
   const submit = async (e) => {
     e.preventDefault();
@@ -55,15 +100,24 @@ function RsvpForm({ gathering, onDone }) {
   };
 
   return (
-    <form className="sn-form" onSubmit={submit} noValidate>
+    <form className="sn-form sn-rsvp" id="sn-rsvp" onSubmit={submit} noValidate aria-labelledby="sn-rsvp-h">
+      <h2 className="sn-rsvp-h" id="sn-rsvp-h" tabIndex={-1} ref={head}>Your details</h2>
+      {/* the shortcut, for anyone signed out: Google fills the name and email. Optional — nobody has to sign in to book */}
+      {!authLoading && !accountEmail && (
+        <div className="sn-rsvp-google">
+          <GoogleButton returnPath={`/sanctuary/${gathering.id}`} onLeave={() => googleReturn.mark(gathering.id)} onStay={googleReturn.clear} />
+          <p className="sn-hint">Fills in your name and email, and keeps this booking under Your account.</p>
+          <p className="sn-or">or type them in</p>
+        </div>
+      )}
       <Field label="Your name" error={errors.name} htmlFor="sn-r-name">
         <input id="sn-r-name" onBlur={blur('name')} autoComplete="name" value={form.name} onChange={set('name')} maxLength={LIMITS.nameMax} />
       </Field>
       <Field label="Phone" error={errors.phone} hint="So the organiser can reach you if anything changes." htmlFor="sn-r-phone">
         <input id="sn-r-phone" onBlur={blur('phone')} type="tel" inputMode="tel" autoComplete="tel" placeholder="+91" value={form.phone} onChange={set('phone')} />
       </Field>
-      {accountEmail ? <SignedInAs email={accountEmail} /> : (
-        <Field label="Email (optional)" error={errors.email} hint="Add it to find this booking later under Your account." htmlFor="sn-r-email">
+      {authLoading ? null : accountEmail ? <SignedInAs email={accountEmail} /> : (
+        <Field label="Email (optional)" error={errors.email} hint="We’ll send your confirmation and a reminder here. Sign in with this email any time to see the booking under Your account." htmlFor="sn-r-email">
           <input id="sn-r-email" onBlur={blur('email')} type="email" autoComplete="email" value={form.email} onChange={set('email')} maxLength={LIMITS.emailMax} />
         </Field>
       )}
@@ -85,9 +139,10 @@ function RsvpForm({ gathering, onDone }) {
 
 /**
  * Phones: the price and a Reserve button stay at the bottom of the screen while
- * the visitor reads; it steps away once the form itself is on screen.
+ * the visitor reads; it steps away once the panel itself is on screen. Its
+ * button opens the form and takes them there.
  */
-function ReserveBar({ g, target }) {
+function ReserveBar({ g, target, onReserve }) {
   return (
     <PinnedBar target={target}>
       {(away) => (
@@ -96,7 +151,7 @@ function ReserveBar({ g, target }) {
             <span className="sn-price">{isFree(g.price_inr) ? 'Free' : priceLabel(g.price_inr)}</span>
             <span className="sn-seats">{seatsLabel(g.seats_left, g.capacity)}</span>
           </div>
-          <button type="button" className="btn forest" onClick={() => scrollToEl(target.current)} tabIndex={away ? -1 : undefined}>Reserve</button>
+          <button type="button" className="btn forest" onClick={onReserve} tabIndex={away ? -1 : undefined}>Reserve</button>
         </>
       )}
     </PinnedBar>
@@ -119,7 +174,7 @@ function Pulli({ capacity, left }) {
   );
 }
 
-/** The one-word state for the phone's summary line, where the panel is further down. */
+/** The one-word state for the phone's facts, where the panel is further down. */
 const STATE_WORD = { cancelled: 'Cancelled', past: 'This has passed', started: 'Under way' };
 
 /** The phone's own share sheet where there is one; elsewhere, the link copied. */
@@ -146,6 +201,8 @@ function ShareButton({ title, url }) {
   );
 }
 
+const jumpTo = (id) => (e) => { e.preventDefault(); scrollToEl(document.getElementById(id)); };
+
 const GatheringPage = () => {
   const { id } = useParams();
   // The organiser looking at their own event (a host's id is their sign-in id)
@@ -155,11 +212,16 @@ const GatheringPage = () => {
   const [error, setError] = useState(null);
   const [done, setDone] = useState(null);
   const [series, setSeries] = useState([]); // every upcoming date of its weekly series
+  // The form stays shut until they ask for it: the page says what the event is
+  // before it asks anything of them. null = shut; { to } = open (see RsvpForm).
+  const [ask, setAsk] = useState(null);
   const panel = useRef(null);
 
   useEffect(() => {
     let alive = true;
     setG(undefined); setError(null); setDone(null); setSeries([]);
+    // back from Google to this event: straight into the form they left
+    setAsk(googleReturn.is(id) ? { to: 'field' } : null);
     if (!isUuid(id)) { setG(null); return undefined; }
     getGathering(id)
       .then((row) => {
@@ -170,6 +232,8 @@ const GatheringPage = () => {
       .catch((e) => alive && setError(e));
     return () => { alive = false; };
   }, [id]);
+  // the note has done its work once the event is here (or isn't)
+  useEffect(() => { if (g !== undefined) googleReturn.clear(); }, [g]);
 
   if (error) {
     return (
@@ -197,21 +261,28 @@ const GatheringPage = () => {
   }
 
   const state = rsvpState(g);
+  const booking = state === 'open' || state === 'full';
   const pageUrl = `${window.location.origin}/sanctuary/${g.id}`;
-  const img = imageUrl(g.image_path);
+  // every photo, the cover first; the first is the page's share image
+  const photos = eventPhotos(g);
+  const img = imageUrl(photos[0]);
   const when = formatWhen(g.starts_at, g.ends_at);
-  const whenLong = formatWhenLong(g.starts_at, g.ends_at);
-  const price = isFree(g.price_inr) ? 'Free' : `${priceLabel(g.price_inr)}, paid at the venue`;
-  const repeat = series.length > 1 ? repeatLabel(weekdaysOf(series)) : '';
+  const w = whenParts(g.starts_at, g.ends_at);
+  const free = isFree(g.price_inr);
+  const kind = kindLabel(g.kind).toLowerCase() || 'event';
+  // A weekly class is known as one from the start (series_id), so its row is drawn
+  // with the page and nothing below it moves; the dates fill in when they arrive.
+  const repeat = g.series_id ? repeatLabel(weekdaysOf(series.length ? series : [g]), { long: true }) : '';
+  const lastDate = series.reduce((a, o) => (!a || o.starts_at > a.starts_at ? o : a), null);
   const others = series.filter((o) => o.id !== g.id);
   const otherDates = others.slice(0, 6);
   const moreDates = others.length - otherDates.length;
   const mine = Boolean(user?.id) && user.id === g.host_id;
+  const reserve = () => setAsk({ to: 'head' });
   const host = (
     <>
       {g.host_avatar_path && <img className="sn-hostline-avatar" src={imageUrl(g.host_avatar_path)} alt="" />}
       <span className="sn-byline-text">
-        <span className="sn-byline-by">Organised by</span>
         <span className="sn-hostname">{g.host_name}</span>
         {g.host_id && <span className="sn-hostline-go">{mine ? 'Visit your profile' : 'Visit organiser profile'}</span>}
       </span>
@@ -237,12 +308,12 @@ const GatheringPage = () => {
             eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
             // the Sanctuary's own address only when it's there; organisers hold things anywhere
             location: { '@type': 'Place', name: g.location, ...(inHouse(g) ? { address: 'Auroville Road, Tamil Nadu 605101, India' } : {}) },
-            ...(img ? { image: [img] } : {}),
+            ...(photos.length ? { image: photos.map(imageUrl) } : {}),
             ...(g.description ? { description: g.description } : {}),
             ...(g.host_name ? { organizer: { '@type': 'Person', name: g.host_name } } : {}),
             offers: {
               '@type': 'Offer',
-              price: isFree(g.price_inr) ? 0 : Number(g.price_inr),
+              price: free ? 0 : Number(g.price_inr),
               priceCurrency: 'INR',
               availability: state === 'full' ? 'https://schema.org/SoldOut' : 'https://schema.org/InStock',
               url: pageUrl,
@@ -252,11 +323,11 @@ const GatheringPage = () => {
         ]}
       />
 
-      {/* Grid areas (sanctuary.css): column one reads top to bottom (back, head,
-          photo, video, words and organiser, other dates); the reserve panel spans
-          column two and sticks. On one column this source order is the reading
-          order: what it is first, the form after, with the Reserve bar pinned
-          meanwhile. */}
+      {/* Grid areas (sanctuary.css): column one reads top to bottom (back; what,
+          when, where and who at a glance; about; photos; video; other dates);
+          the reserve panel spans column two and sticks. On one column this
+          source order is the reading order — the event first, the form after,
+          with the Reserve bar pinned meanwhile. */}
       <div className="sn-detail">
         <div className="sn-detail-back">
           <Link className="sn-back" to="/sanctuary">← All events</Link>
@@ -274,25 +345,104 @@ const GatheringPage = () => {
         <header className="sn-detail-head">
           <p className="sn-row-tags">
             <KindTag kind={g.kind} />
-            {repeat && <span className="sn-repeat">{repeat}</span>}
             {!inHouse(g) && <span className="sn-away-tag">Linda’s curation</span>}
           </p>
           <h1 className="display sn-detail-title">{g.title}</h1>
-          <p className="sn-detail-when">{whenLong}</p>
-          <p className="sn-detail-where">
-            {inHouse(g) ? 'Conscious Sanctuary, Auroville Road' : (
-              <a href={mapsUrl(g.location)} target="_blank" rel="noopener noreferrer">{g.location} <span aria-hidden="true">↗</span><span className="sr-only"> (opens a map)</span></a>
+          {/* At a glance: what a visitor decides on, before anything is asked of them */}
+          <dl className="sn-facts sn-glance">
+            <div>
+              <dt>When</dt>
+              <dd className="sn-detail-when">
+                <span className="sn-glance-main">{w.day}</span>
+                <span className="sn-glance-sub">{w.time}</span>
+              </dd>
+            </div>
+            {repeat && (
+              <div>
+                <dt>Repeats</dt>
+                <dd className="sn-detail-repeat">
+                  <span className="sn-glance-main">{repeat}</span>
+                  <span className="sn-glance-sub">
+                    {!series.length ? '\u00a0' : others.length ? (
+                      <>
+                        Until {formatDay(lastDate.starts_at)}
+                        {' · '}
+                        <a href="#sn-more" onClick={jumpTo('sn-more')}>{others.length} other {others.length === 1 ? 'date' : 'dates'}</a>
+                      </>
+                    ) : 'The last date'}
+                  </span>
+                </dd>
+              </div>
             )}
-          </p>
-          {/* one column only: the panel is a long way down, so price and places show here */}
-          <p className="sn-detail-sum">
-            <span>{price}</span>
-            <span className={`sn-seats${state === 'full' ? ' full' : ''}`}>{STATE_WORD[state] || seatsLabel(g.seats_left, g.capacity)}</span>
-          </p>
+            <div>
+              <dt>Where</dt>
+              <dd className="sn-detail-where">
+                {inHouse(g) ? (
+                  <>
+                    <span className="sn-glance-main">Conscious Sanctuary</span>
+                    <span className="sn-glance-sub">Auroville Road</span>
+                  </>
+                ) : (
+                  <>
+                    <span className="sn-glance-main">{g.location}</span>
+                    <span className="sn-glance-sub">
+                      <a href={mapsUrl(g.location)} target="_blank" rel="noopener noreferrer">Open in Google Maps <span aria-hidden="true">↗</span><span className="sr-only"> (opens a map)</span></a>
+                    </span>
+                  </>
+                )}
+              </dd>
+            </div>
+            {g.host_name && (
+              <div className="is-host">
+                <dt>Organiser</dt>
+                <dd>
+                  {g.host_id ? (
+                    <Link
+                      className="sn-byline is-link"
+                      to={`/sanctuary/hosts/${g.host_id}`}
+                      // the profile's back link returns here, not to the calendar
+                      state={{ from: { path: `/sanctuary/${g.id}`, label: g.title } }}
+                    >
+                      {host}
+                    </Link>
+                  ) : (
+                    <div className="sn-byline">{host}</div>
+                  )}
+                </dd>
+              </div>
+            )}
+            {/* one column only: the panel is a long way down, so what it costs and how full it is show here too */}
+            <div className="is-narrow">
+              <dt>Price</dt>
+              <dd className="sn-detail-price">
+                <span className="sn-glance-main">{free ? 'Free' : priceLabel(g.price_inr)}</span>
+                {!free && <span className="sn-glance-sub">per person, paid at the venue</span>}
+              </dd>
+            </div>
+            <div className="is-narrow">
+              <dt>{booking ? 'Places' : 'Status'}</dt>
+              <dd><span className="sn-glance-main sn-glance-state">{STATE_WORD[state] || seatsLabel(g.seats_left, g.capacity)}</span></dd>
+            </div>
+          </dl>
         </header>
-        {img && (
+
+        {g.description && (
+          <section className="sn-detail-about" aria-labelledby="sn-about-h">
+            <h2 id="sn-about-h" className="sn-about-h">About this {kind}</h2>
+            <div className="sn-prose">
+              {g.description.split(/\n{2,}/).map((para, i) => <p key={i}>{para}</p>)}
+            </div>
+          </section>
+        )}
+        {/* one photo: itself, in the events' one shape (4:5). Several: one at a time, to swipe or step through */}
+        {photos.length === 1 && (
           <div className="sn-detail-img">
             <img src={img} alt="" loading="eager" />
+          </div>
+        )}
+        {photos.length > 1 && (
+          <div className="sn-detail-img is-many">
+            <PhotoCarousel className="is-page" paths={photos} label={g.title} eager />
           </div>
         )}
         {(g.video_url || g.video_path) && (
@@ -301,38 +451,14 @@ const GatheringPage = () => {
           </div>
         )}
 
-        <div className="sn-detail-body">
-          {g.description && (
-            <div className="sn-prose">
-              {g.description.split(/\n{2,}/).map((para, i) => <p key={i}>{para}</p>)}
-            </div>
-          )}
-          {g.host_name && (
-            <div className="sn-hostline">
-              {g.host_id ? (
-                <Link
-                  className="sn-byline is-link"
-                  to={`/sanctuary/hosts/${g.host_id}`}
-                  // the profile's back link returns here, not to the calendar
-                  state={{ from: { path: `/sanctuary/${g.id}`, label: g.title } }}
-                >
-                  {host}
-                </Link>
-              ) : (
-                <div className="sn-byline">{host}</div>
-              )}
-            </div>
-          )}
-        </div>
-
-        <aside className="sn-panel" aria-label="Reserve" id="reserve" ref={panel}>
+        <aside className={`sn-panel${ask && state === 'open' && !done ? ' is-open' : ''}`} aria-label="Reserve" id="reserve" ref={panel}>
           {/* what is being booked, for whoever reaches the form without the header in view */}
           <p className="sn-panel-when">{when}</p>
           <div className="sn-panel-price">
-            <span className="sn-price">{isFree(g.price_inr) ? 'Free' : priceLabel(g.price_inr)}</span>
-            {!isFree(g.price_inr) && <span className="sn-panel-per">per person, paid at the venue</span>}
+            <span className="sn-price">{free ? 'Free' : priceLabel(g.price_inr)}</span>
+            {!free && <span className="sn-panel-per">per person, paid at the venue</span>}
           </div>
-          {(state === 'open' || state === 'full') && (
+          {booking && (
             <div className="sn-panel-places">
               <Pulli capacity={g.capacity} left={g.seats_left} />
               <span className={`sn-seats${state === 'full' ? ' full' : ''}`}>{seatsLabel(g.seats_left, g.capacity)}</span>
@@ -341,7 +467,7 @@ const GatheringPage = () => {
           {otherDates.length > 0 && state === 'open' && !done && (
             <p className="sn-panel-note">
               Each date is reserved on its own.{' '}
-              <a className="sn-panel-jump" href="#sn-more" onClick={(e) => { e.preventDefault(); scrollToEl(document.getElementById('sn-more')); }}>See other dates</a>
+              <a className="sn-panel-jump" href="#sn-more" onClick={jumpTo('sn-more')}>See other dates</a>
             </p>
           )}
 
@@ -351,17 +477,35 @@ const GatheringPage = () => {
                 <p className="sn-done-h">You’re in, {done.name.split(' ')[0]}.</p>
                 <p>{done.seats} {done.seats === 1 ? 'place is' : 'places are'} held for you: {when}.</p>
                 <a className="btn" href={googleCalendarUrl(g, pageUrl)} target="_blank" rel="noopener noreferrer">Add to Google Calendar</a>
+                {/* where the details go, and how to find the booking again — signed in, it's already there */}
+                {done.email && (
+                  <p className="sn-fine sn-done-mail">
+                    We’ll email the details to {done.email}
+                    {user
+                      ? <>, and it’s under <Link to="/account">Your account</Link>.</>
+                      : <>. To see it under <Link to="/account">Your account</Link>, sign in with that email.</>}
+                  </p>
+                )}
                 <p className="sn-fine">Can’t make it after all? Message us on <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer">WhatsApp</a> so someone else can have your place.</p>
               </div>
             ) : state === 'open' ? (
-              <RsvpForm
-                gathering={g}
-                onDone={(d) => {
-                  setDone(d);
-                  // the RPC returns what is left after this booking
-                  if (d.seatsLeft !== null) setG((prev) => ({ ...prev, seats_left: d.seatsLeft }));
-                }}
-              />
+              ask ? (
+                <RsvpForm
+                  gathering={g}
+                  ask={ask}
+                  panel={panel}
+                  onDone={(d) => {
+                    setDone(d);
+                    // the RPC returns what is left after this booking
+                    if (d.seatsLeft !== null) setG((prev) => ({ ...prev, seats_left: d.seatsLeft }));
+                  }}
+                />
+              ) : (
+                <div className="sn-panel-start">
+                  <button type="button" className="btn forest sn-submit" onClick={reserve}>Reserve a place</button>
+                  <p className="sn-fine">We’ll ask for your name and phone number. No account needed.</p>
+                </div>
+              )
             ) : (
               <div className="sn-closed">
                 <p className="sn-done-h">{CLOSED_COPY[state][0]}</p>
@@ -398,7 +542,7 @@ const GatheringPage = () => {
           </section>
         )}
       </div>
-      {state === 'open' && !done && <ReserveBar g={g} target={panel} />}
+      {state === 'open' && !done && <ReserveBar g={g} target={panel} onReserve={reserve} />}
     </main>
   );
 };

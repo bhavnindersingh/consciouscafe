@@ -6,7 +6,7 @@
  * into an instant with an explicit +05:30, so a browser in another timezone
  * can't shift it. Never `new Date('YYYY-MM-DD')` — that is midnight UTC.
  */
-import { OFFERING_KINDS, LIMITS, DEFAULT_LOCATION, RSVP_ERROR_COPY, WEEKDAYS } from '../constants/sanctuary';
+import { OFFERING_KINDS, LIMITS, DEFAULT_LOCATION, RSVP_ERROR_COPY, WEEKDAYS, EVENT_PHOTO } from '../constants/sanctuary';
 
 const TZ = 'Asia/Kolkata';
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -112,6 +112,30 @@ export function formatWhenLong(startsIso, endsIso) {
     return `${formatLongDay(startsIso)}, ${formatTimes(startsIso, endsIso)}`;
   }
   return `${formatLongDay(startsIso)}, ${formatClock(startsIso)} – ${formatLongDay(endsIso)}, ${formatClock(endsIso)}`;
+}
+
+/**
+ * The event page's "When", in two lines: the day, then the time and how long.
+ *   same day:   { day: 'Tuesday 10 November', time: '7 – 8:15 am · 1 h 15 min' }
+ *   overnight:  { day: 'Thursday 31 December', time: '10 pm – Fri 1 Jan, 1 am · 3 hours' }
+ *   multi-day:  { day: 'Friday 4 – Sunday 6 December', time: 'Starts 11 am, ends 8 pm · 3 days' }
+ * Under a day long it's one day, however late it ends; longer, the days span.
+ */
+export function whenParts(startsIso, endsIso) {
+  const s = new Date(startsIso);
+  const e = new Date(endsIso);
+  if (!valid(s)) return { day: '', time: '' };
+  if (!valid(e) || e <= s) return { day: formatLongDay(startsIso), time: formatClock(startsIso) };
+  const length = durationLabel(startsIso, endsIso);
+  const withLength = (t) => (length ? `${t} · ${length}` : t);
+  if (e - s < DAY_MS) return { day: formatLongDay(startsIso), time: withLength(formatTimes(startsIso, endsIso)) };
+  const a = parts(longDayFmt, s);
+  const b = parts(longDayFmt, e);
+  const sameMonth = a.month === b.month && isoToIstParts(startsIso).date.slice(0, 4) === isoToIstParts(endsIso).date.slice(0, 4);
+  const day = sameMonth
+    ? `${a.weekday} ${a.day} – ${b.weekday} ${b.day} ${b.month}`
+    : `${formatLongDay(startsIso)} – ${formatLongDay(endsIso)}`;
+  return { day, time: withLength(`Starts ${formatClock(startsIso)}, ends ${formatClock(endsIso)}`) };
 }
 
 /** Calendar-tile pieces: { weekday: 'Tue', day: '11', month: 'Nov' }. */
@@ -279,10 +303,101 @@ export function emptyOfferingForm() {
   return {
     kind: 'event', title: '', description: '',
     startDate: '', startTime: '18:00', endDate: '', endTime: '20:00',
-    where: 'sanctuary', location: '', price: '', capacity: '', imagePath: null,
+    where: 'sanctuary', location: '', price: '', capacity: '', imagePaths: [],
     videoMode: 'link', videoUrl: '', videoPath: null,
   };
 }
+
+/** Paths in order: strings only, blanks and repeats dropped, capped at what an event may carry. */
+const photoList = (paths) => {
+  const out = [];
+  for (const p of paths) {
+    const path = typeof p === 'string' ? p.trim() : '';
+    if (path && !out.includes(path)) out.push(path);
+  }
+  return out.slice(0, LIMITS.eventPhotosMax);
+};
+
+/**
+ * An event's photos, in the organiser's order: the cover (`image_path`) first,
+ * then `gallery_paths` (POS 20261201000000). THE one reader of the two columns
+ * — a row from before that migration has no `gallery_paths` and gives its cover
+ * alone; one with other photos and no cover leads with the first of those.
+ */
+export const eventPhotos = (o) => (o ? photoList([o.image_path, ...(Array.isArray(o.gallery_paths) ? o.gallery_paths : [])]) : []);
+
+/**
+ * Every event carries a cover photo before it goes to the Conscious team, and keeps one
+ * while it's in review or live: the first of its photos. A draft may be saved
+ * without one. (`validateOffering(form, { needCover })` asks it of the editor.)
+ */
+export const hasCover = (o) => eventPhotos(o).length > 0;
+export const COVER_NEEDED = 'Add a cover photo. Every event needs one to go on the calendar.';
+
+/**
+ * The editor's photos, in order — the first is the cover. A draft kept in this
+ * browser from before an event could carry several has the one `imagePath`.
+ */
+export const formPhotos = (form) => photoList(Array.isArray(form?.imagePaths) ? form.imagePaths : [form?.imagePath]);
+
+/** A form from before `imagePaths` existed → the same form with it (as withWhere does for `where`). */
+export function withPhotos(form) {
+  if (Array.isArray(form.imagePaths)) return form;
+  const { imagePath, ...rest } = form;
+  return { ...rest, imagePaths: formPhotos({ imagePath }) };
+}
+
+/** A photo moved one place earlier (-1) or later (+1); the list as it was when it can't move. */
+export function movePhoto(paths, path, step) {
+  const i = paths.indexOf(path);
+  const j = i + step;
+  if (i < 0 || j < 0 || j >= paths.length) return paths;
+  const out = [...paths];
+  [out[i], out[j]] = [out[j], out[i]];
+  return out;
+}
+
+/*
+ * The framing tool's geometry (PhotoFramer.js). A photo `img` ({ w, h }, its own
+ * pixels) sits in a `frame` ({ w, h }, on screen, 4:5). At zoom 1 it just covers
+ * the frame; `zoom` multiplies that. `x`, `y` move it from centred, in screen
+ * pixels. It always covers the frame: no zoom below 1, no move past an edge —
+ * so a framed photo never has an empty band.
+ */
+const clampTo = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
+/** The scale at which the photo just covers the frame. */
+export const coverScale = (img, frame) => Math.max(frame.w / img.w, frame.h / img.h);
+
+/** `x`, `y` held so the photo still covers the frame at this zoom. */
+export function clampPan(img, frame, zoom, x, y) {
+  const s = coverScale(img, frame) * Math.max(1, zoom);
+  const maxX = Math.max(0, (img.w * s - frame.w) / 2);
+  const maxY = Math.max(0, (img.h * s - frame.h) / 2);
+  // `|| 0`: no room either way clamps to -0, which reads as 0 everywhere but a strict test
+  return { x: clampTo(x, -maxX, maxX) || 0, y: clampTo(y, -maxY, maxY) || 0 };
+}
+
+/** The part of the photo inside the frame, in the photo's own pixels — what's cut out and saved. */
+export function cropRect(img, frame, zoom, x, y) {
+  const s = coverScale(img, frame) * Math.max(1, zoom);
+  const sw = Math.min(img.w, frame.w / s);
+  const sh = Math.min(img.h, frame.h / s);
+  return {
+    sx: clampTo((img.w - sw) / 2 - x / s, 0, img.w - sw),
+    sy: clampTo((img.h - sh) / 2 - y / s, 0, img.h - sh),
+    sw, sh,
+  };
+}
+
+/** The saved size: EVENT_PHOTO at most, and never more pixels than the part chosen (no blowing up). */
+export function framedSize(rect, max = EVENT_PHOTO) {
+  const width = Math.max(1, Math.round(Math.min(max.width, rect.sw)));
+  return { width, height: Math.round((width * max.height) / max.width) };
+}
+
+/** A photo made the cover: first, the rest keeping their order. */
+export const coverPhoto = (paths, path) => (paths.includes(path) ? [path, ...paths.filter((p) => p !== path)] : paths);
 
 /** Typed as a place but naming the Sanctuary — which is "At Conscious Sanctuary", one room with a calendar. */
 export const looksLikeSanctuary = (place) => /conscious\s*sanctuary/i.test(String(place || ''));
@@ -314,7 +429,7 @@ export function offeringToForm(o) {
     location: inHouse(o) ? '' : (o.location || ''),
     price: o.price_inr === null || o.price_inr === undefined ? '' : String(Number(o.price_inr)),
     capacity: o.capacity === null || o.capacity === undefined ? '' : String(o.capacity),
-    imagePath: o.image_path || null,
+    imagePaths: eventPhotos(o),
     videoMode: o.video_path ? 'upload' : 'link',
     videoUrl: o.video_url || '',
     videoPath: o.video_path || null,
@@ -327,8 +442,12 @@ export function duplicateForm(o, days = 7) {
   return offeringToForm({ ...o, starts_at: shift(o.starts_at), ends_at: shift(o.ends_at) });
 }
 
-/** Form → { errors, value } where value is the row to save (DB column names). */
-export function validateOffering(form) {
+/**
+ * Form → { errors, value } where value is the row to save (DB column names).
+ * `needCover`: it's being sent for review, or it's already in review or live —
+ * then no photo is an error (`photos`); a draft can be saved without one.
+ */
+export function validateOffering(form, { needCover = false } = {}) {
   const errors = {};
   const title = String(form.title || '').trim();
   const description = String(form.description || '').trim();
@@ -371,6 +490,9 @@ export function validateOffering(form) {
     }
   }
 
+  const photos = formPhotos(form);
+  if (needCover && !photos.length) errors.photos = COVER_NEEDED;
+
   // One video at most: the tab the host left open decides which one is kept.
   let videoUrl = null;
   let videoPath = null;
@@ -395,7 +517,9 @@ export function validateOffering(form) {
       location: outside ? place : DEFAULT_LOCATION,
       price_inr: price === 0 ? null : price,
       capacity,
-      image_path: form.imagePath || null,
+      // the first photo is the cover; a reader of one photo reads image_path
+      image_path: photos[0] || null,
+      gallery_paths: photos.slice(1),
       video_url: videoUrl,
       video_path: videoPath,
     },
@@ -488,10 +612,10 @@ export function notYetPublic(rows, now = Date.now()) {
 
 /**
  * Where one of an organiser's events stands — the word their dashboard shows:
- *   'sent_back'  a draft our team returned (with a note, or stamped reviewed_at —
+ *   'sent_back'  a draft the Conscious team returned (with a note, or stamped reviewed_at —
  *                only a send-back leaves that on a draft; POS 20261126200000)
  *   'now'        approved and under way
- *   'in_review'  waiting for our team
+ *   'in_review'  waiting for the Conscious team
  *   'live'       approved: on the calendar, still to come
  *   'draft'      only they can see it
  *   'expired'    never went live, and its time has come — now it can't
@@ -639,8 +763,8 @@ export function seriesDates(start, until, weekdays) {
 }
 
 /** "Every Tue & Thu" — from weekday numbers, Monday first. */
-export function repeatLabel(weekdays) {
-  const names = WEEKDAYS.filter((w) => weekdays.includes(w.value)).map((w) => w.short);
+export function repeatLabel(weekdays, { long = false } = {}) {
+  const names = WEEKDAYS.filter((w) => weekdays.includes(w.value)).map((w) => (long ? w.name : w.short));
   if (!names.length) return '';
   if (names.length === 7) return 'Every day';
   return `Every ${names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} & ${names[names.length - 1]}`}`;
@@ -780,6 +904,20 @@ export function groupHostSeries(rows) {
 
 /** Today's date in Auroville. */
 export const istToday = (now = Date.now()) => isoToIstParts(new Date(now).toISOString()).date;
+
+/**
+ * How soon a not-yet-sent event starts, for the nudge to send it for review
+ * in good time: 'today', 'tomorrow', 'in 3 days' (Auroville days) — or null
+ * once it has started, or while it's further off than LIMITS.reviewNudgeDays.
+ * No lead time is promised to organisers; this only says how close it is.
+ */
+export function reviewSoon(startsIso, now = Date.now()) {
+  const s = new Date(startsIso);
+  if (!valid(s) || s.getTime() <= now) return null;
+  const days = daysBetween(istToday(now), isoToIstParts(startsIso).date);
+  if (days > LIMITS.reviewNudgeDays) return null;
+  return days <= 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`;
+}
 
 /** 'YYYY-MM' of a date, and n months on. */
 export const monthOf = (date) => String(date || '').slice(0, 7);

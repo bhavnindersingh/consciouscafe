@@ -176,7 +176,32 @@ const HostProfilePage = () => {
   const avatar = imageUrl(host.avatar_path);
   const link = safeHttpsLink(host.link);
   const place = [host.place_name, host.place_address].filter(Boolean).join(', ');
-  const initials = host.display_name.trim().split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
+
+  // What's on with them: beside the profile on a wide screen (the event page's
+  // panel), right under their name on one column. With nothing on, it's said
+  // after their words and photos instead — an empty list isn't the first thing
+  // a visitor should read about someone. Placed in the source where it reads,
+  // so Tab order and the one-column order agree; the grid puts it in column two.
+  const coming = (
+    <section className={`sn-org-coming sn-hostpage-list${list.length ? '' : ' is-empty'}${list.length > 3 ? ' is-long' : ''}`} aria-labelledby="sn-hp-h">
+      <h2 id="sn-hp-h" className="sn-org-coming-h">Coming up with {first}</h2>
+      {list.length ? (
+        <ul className="sn-list">{list.map((o) => <li key={o.id}><GatheringRow o={o} showHost={false} compact /></li>)}</ul>
+      ) : mine ? (
+        <div className="sn-empty">
+          <p className="sn-empty-h">None of your events are on the calendar right now.</p>
+          <p>An event shows here once it’s approved.</p>
+          <Link className="btn" to="/sanctuary/host/new">Create an event</Link>
+        </div>
+      ) : (
+        <div className="sn-empty">
+          <p className="sn-empty-h">Nothing on the calendar right now.</p>
+          <p>New dates appear here as soon as {first} adds them.</p>
+          <Link className="btn" to="/sanctuary">See what else is on</Link>
+        </div>
+      )}
+    </section>
+  );
 
   return (
     <main className={`sn-view sn-detail-view sn-org${cover ? '' : ' no-cover'}`}>
@@ -191,33 +216,42 @@ const HostProfilePage = () => {
         ]}
       />
 
-      {mine && <OwnerStrip host={host} own={own} />}
+      <div className="sn-org-page">
+        {mine && <OwnerStrip host={host} own={own} />}
 
-      {/* no cover photo, no empty band: the profile photo and name start the page */}
-      {cover && (
-        <header className="sn-org-cover">
-          <img src={cover} alt="" />
-        </header>
-      )}
+        <Link className="sn-back sn-org-back" to={back.to}>← {back.label}</Link>
 
-      <div className="sn-org-body">
-        <div className="sn-org-head">
-          <div className="sn-org-avatar">{avatar ? <img src={avatar} alt="" /> : <span aria-hidden="true">{initials}</span>}</div>
-          <div className="sn-org-id">
-            <Link className="sn-back" to={back.to}>← {back.label}</Link>
-            <h1 className="display sn-org-name">{host.display_name}</h1>
-            {host.tagline && <p className="sn-org-tagline">{host.tagline}</p>}
+        {/* the crop the organiser framed in the editor (3:1), inside the page's
+            edges — no cover photo, no empty band: their photo and name start it */}
+        {cover && (
+          <div className="sn-org-cover">
+            <img src={cover} alt="" />
+          </div>
+        )}
+
+        {/* one left edge: the photo sits over the name, never beside it */}
+        <header className="sn-org-head">
+          {avatar && <div className="sn-org-avatar"><img src={avatar} alt="" /></div>}
+          <h1 className="display sn-org-name">{host.display_name}</h1>
+          {host.tagline && <p className="sn-org-tagline">{host.tagline}</p>}
+          {(place || link) && (
             <div className="sn-org-links">
               {place && (
                 <a href={mapsUrl(place)} target="_blank" rel="noopener noreferrer">
                   <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.1 7-12a7 7 0 1 0-14 0c0 5.9 7 12 7 12z" fill="none" stroke="currentColor" strokeWidth="1.6" /><circle cx="12" cy="10" r="2.4" fill="currentColor" /></svg>
-                  {place}
+                  <span>{place} <span aria-hidden="true">↗</span><span className="sr-only"> (opens a map)</span></span>
                 </a>
               )}
-              {link && <a href={link} target="_blank" rel="noopener noreferrer nofollow">{link.replace(/^https:\/\/(www\.)?/i, '').replace(/\/$/, '')} ↗</a>}
+              {link && (
+                <a href={link} target="_blank" rel="noopener noreferrer nofollow">
+                  <span>{link.replace(/^https:\/\/(www\.)?/i, '').replace(/\/$/, '')} <span aria-hidden="true">↗</span></span>
+                </a>
+              )}
             </div>
-          </div>
-        </div>
+          )}
+        </header>
+
+        {list.length > 0 && coming}
 
         {host.bio && (
           <Reveal className="sn-prose sn-org-bio">
@@ -225,6 +259,8 @@ const HostProfilePage = () => {
           </Reveal>
         )}
 
+        {/* the first photo leads; the CSS picks the mosaic by how many there are,
+            so no row ends with a hole */}
         {photos.length > 0 && (
           <section className="sn-org-gallery" aria-labelledby="sn-org-g-h">
             <h2 id="sn-org-g-h" className="sn-month-h">{host.place_name ? `At ${host.place_name}` : 'Photos'}</h2>
@@ -232,7 +268,7 @@ const HostProfilePage = () => {
               {photos.map((src, i) => (
                 <li key={src}>
                   <button type="button" onClick={() => setViewing(i)} aria-label={`Open photo ${i + 1} of ${photos.length}`}>
-                    <img src={src} alt="" loading="lazy" />
+                    <img src={src} alt="" loading={i < 3 ? undefined : 'lazy'} />
                   </button>
                 </li>
               ))}
@@ -240,24 +276,7 @@ const HostProfilePage = () => {
           </section>
         )}
 
-        <section className="sn-hostpage-list" aria-labelledby="sn-hp-h">
-          <h2 id="sn-hp-h" className="sn-month-h">Coming up with {first}</h2>
-          {list.length ? (
-            <ul className="sn-list">{list.map((o) => <li key={o.id}><GatheringRow o={o} showHost={false} /></li>)}</ul>
-          ) : mine ? (
-            <div className="sn-empty">
-              <p className="sn-empty-h">None of your events are on the calendar right now.</p>
-              <p>An event shows here once it’s approved.</p>
-              <Link className="btn" to="/sanctuary/host/new">Create an event</Link>
-            </div>
-          ) : (
-            <div className="sn-empty">
-              <p className="sn-empty-h">Nothing on the calendar right now.</p>
-              <p>New dates appear here as soon as {first} adds them.</p>
-              <Link className="btn" to="/sanctuary">See what else is on</Link>
-            </div>
-          )}
-        </section>
+        {list.length === 0 && coming}
       </div>
 
       {viewing !== null && photos[viewing] && <Lightbox photos={photos} at={viewing} onMove={move} onClose={closeViewer} />}

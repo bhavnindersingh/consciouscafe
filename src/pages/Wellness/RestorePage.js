@@ -326,7 +326,7 @@ const RestorePage = () => {
                       <input id="wl-phone" onBlur={blurCheck('phone')} type="tel" inputMode="tel" autoComplete="tel" placeholder="+91" value={form.phone} onChange={set('phone')} />
                     </Field>
                     {accountEmail ? <SignedInAs email={accountEmail} /> : (
-                      <Field label="Email" error={errors.email} hint="Your receipt and the booking details go here." htmlFor="wl-email">
+                      <Field label="Email" error={errors.email} hint="Your receipt and the booking details go here. Sign in with this email any time to see the booking under Your account." htmlFor="wl-email">
                         <input id="wl-email" onBlur={blurCheck('email')} type="email" inputMode="email" autoComplete="email" value={form.email} onChange={set('email')} maxLength={LIMITS.emailMax} />
                       </Field>
                     )}

@@ -4,6 +4,7 @@
  * JS twin of the CHECK constraints in the POS repo:
  *   Manager Conscious Cafe/backend/supabase/migrations/20261104200000_sanctuary.sql
  *   (video: 20261125000000_sanctuary_video.sql)
+ *   (an event's photos: 20261201000000_sanctuary_event_photos.sql)
  * Change both together — a value the database doesn't know is a failed save,
  * and one this file doesn't know renders as a blank label.
  */
@@ -34,7 +35,7 @@ export const LIMITS = {
   hostNameMin: 2,
   hostNameMax: 80,
   bioMax: 2000,
-  introMin: 20,          // an introduction to our team: a sentence at least
+  introMin: 20,          // an introduction to the Conscious team: a sentence at least
   introMax: 2000,        // sanctuary_hosts_intro_check (20261130000000)
   taglineMax: 120,       // an organiser's page (20261126100000)
   placeNameMax: 120,
@@ -46,6 +47,8 @@ export const LIMITS = {
   seriesMaxDates: 26,    // a weekly series: at most this many dates in one go
   seriesMaxWeeks: 26,    // …and no further out than this
   videoUrlMax: 300,      // sanctuary_offerings_video_url_check
+  eventPhotosMax: 8,     // an event's photos: the cover + 7 (sanctuary_offerings_gallery_check, 20261201000000)
+  reviewNudgeDays: 3,    // a draft this close to its date is nudged to go for review — when to nudge, never shown as a rule
 };
 
 // Weekdays as JavaScript numbers them (0 = Sunday), listed Monday first.
@@ -63,6 +66,14 @@ export const DEFAULT_LOCATION = 'Conscious Sanctuary, Auroville Road';
 export const IMAGE_BUCKET = 'sanctuary-images';
 export const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 export const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+/**
+ * An event's photos all have one shape, 4:5 (a portrait post), and fill it on
+ * the card and the event's page. The editor's framing tool cuts each one to it
+ * and saves at most this size (never larger than the part of the photo chosen).
+ */
+export const EVENT_PHOTO = { width: 1080, height: 1350 };
+/** A photo picked for framing may be bigger than an upload: what's saved is the framed, smaller one. */
+export const PHOTO_PICK_MAX_BYTES = 20 * 1024 * 1024;
 
 // A gathering's video: a link (YouTube / Vimeo / Instagram — parseVideoLink) or
 // a clip in this bucket. Twin of 20261125000000_sanctuary_video.sql (bucket

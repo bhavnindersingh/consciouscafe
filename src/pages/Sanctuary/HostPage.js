@@ -7,21 +7,24 @@ import {
   setGatheringStatus, deleteDraft, listRsvps, setRsvpStatus, uploadImage, imageUrl,
   createSeries, updateSeries, setSeriesStatus, deleteSeriesDrafts, uploadVideo, removeVideo, listRoomBusy, listSeries,
 } from '../../services/sanctuaryService';
-import { OFFERING_KINDS, LIMITS, IMAGE_TYPES, VIDEO_TYPES, WEEKDAYS } from '../../constants/sanctuary';
+import { OFFERING_KINDS, LIMITS, IMAGE_TYPES, VIDEO_TYPES, WEEKDAYS, PHOTO_PICK_MAX_BYTES } from '../../constants/sanctuary';
 import {
   emptyOfferingForm, offeringToForm, duplicateForm, validateOffering, splitHostOfferings,
   seatsTaken, formatWhen, canPublish, isPast, isUuid, formatDay, formatClock,
   groupHostSeries, repeatLabel, weekdaysOf, weekdayOf, addDays, validateRepeat, seriesRows,
-  seriesSummary, durationMinutes, durationLabel, priceLabel, seatsLabel, istToIso, parseVideoLink, elsewhere,
+  seriesSummary, durationMinutes, durationLabel, istToIso, parseVideoLink, elsewhere,
   withWhere, looksLikeSanctuary, roomWindow, roomClashes, busyLabel, roomTakenMessage, isoToIstParts, inHouse,
   profileGaps, listWords, hostEventState, hostStateCounts, HOST_STATE_ORDER, seriesChange,
+  formPhotos, withPhotos, movePhoto, coverPhoto, hasCover, eventPhotos, reviewSoon,
 } from '../../utils/sanctuary';
 import {
-  DateTile, KindTag, Field, Spinner, GatheringVideo, VideoTag, useKeyboardOpen,
+  DateTile, KindTag, Field, Spinner, GatheringVideo, useKeyboardOpen,
   ConfirmButton, PageSkeleton, onRadioKeys, tabStop, useFieldErrors,
 } from './parts';
 import OrganiserPageEditor from './OrganiserPageEditor';
 import SignInCard, { notOpenYet } from './SignInCard';
+import EventCard from './EventCard';
+import PhotoFramer from './PhotoFramer';
 import './sanctuary.css';
 
 
@@ -30,7 +33,7 @@ import './sanctuary.css';
  * Before drafts at the Sanctuary go for review (the dashboard's Send buttons;
  * the editor checks the same): refuse a time a live event already has. Throws
  * the message to show. If the check itself fails, it lets them through — the
- * database still refuses a clash when our team approves.
+ * database still refuses a clash when the Conscious team approves.
  */
 async function checkRoom(list) {
   const times = list.filter(inHouse);
@@ -85,8 +88,8 @@ function SignIn() {
 
       <ol className="sn-signin-steps" aria-label="How it works for a new organiser">
         <li><span><strong>Sign in</strong> with Google or your email.</span></li>
-        <li><span><strong>Introduce yourself</strong> to our team — who you are and what you’d like to hold. We read every introduction and reply personally.</span></li>
-        <li><span><strong>Hear from us.</strong> Then build your profile and send your events; our team looks at each event before it goes live.</span></li>
+        <li><span><strong>Introduce yourself</strong> to the Conscious team — who you are and what you’d like to hold. We read every introduction and reply personally.</span></li>
+        <li><span><strong>Hear from us.</strong> Then build your profile and send your events. The Conscious team looks at each event before it goes live, so send yours well before the day.</span></li>
       </ol>
 
       <SignInCard
@@ -114,7 +117,7 @@ export function validateIntro(form) {
 const INTRO_FIELD_ID = { displayName: 'sn-h-name', intro: 'sn-h-intro', link: 'sn-h-link', phone: 'sn-h-phone' };
 
 /**
- * Introduce yourself — a note to our team, not a profile. It goes to the
+ * Introduce yourself — a note to the Conscious team, not a profile. It goes to the
  * owners (Mise OS → Sanctuary → Requests, and their inbox) and is never shown
  * on the site; the profile is built after we've said yes.
  */
@@ -240,20 +243,20 @@ function RowActs({ main, more }) {
 }
 
 /**
- * Where an event stands (hostEventState), in the organiser's words: the chip
- * on its row; `n` words a count of a weekly class's dates; `group` and `hint`
- * head its part of Upcoming. The words match the mails our team's review
- * sends ("approved", "we'd like a change").
+ * Where an event stands (hostEventState), in the organiser's words: the word
+ * on its card's band and its row's chip; `n` words a count (a weekly class's
+ * dates, the counts over Upcoming); `group` names Upcoming narrowed to it. The
+ * words match the mails the Conscious team's review sends ("approved", "we'd like a change").
  */
 const STATE = {
-  sent_back: { word: 'Sent back', n: (k) => `${k} sent back`, group: 'Sent back to you', hint: 'Make the change in our team’s note, then send it again.' },
-  now: { word: 'Happening now', n: (k) => `${k} happening now`, group: 'Happening now', hint: '' },
-  in_review: { word: 'In review', n: (k) => `${k} in review`, group: 'Waiting for our team', hint: 'You’ll hear by email.' },
-  live: { word: 'Approved', n: (k) => `${k} approved`, group: 'Approved', hint: 'On the calendar. Guests can book.' },
-  draft: { word: 'Draft', n: (k) => `${k} ${k === 1 ? 'draft' : 'drafts'}`, group: 'Drafts', hint: 'Only you can see these.' },
-  expired: { word: 'Date passed', n: (k) => `${k} past the date`, group: 'Date passed', hint: 'Never went live. Change the date to send it again.' },
-  cancelled: { word: 'Cancelled', n: (k) => `${k} cancelled`, group: 'Cancelled', hint: '' },
-  done: { word: 'Held', n: (k) => `${k} held`, group: 'Held', hint: '' },
+  sent_back: { word: 'Sent back', n: (k) => `${k} sent back`, group: 'Sent back to you' },
+  now: { word: 'Happening now', n: (k) => `${k} happening now`, group: 'Happening now' },
+  in_review: { word: 'In review', n: (k) => `${k} in review`, group: 'Waiting for the Conscious team' },
+  live: { word: 'Approved', n: (k) => `${k} approved`, group: 'Approved' },
+  draft: { word: 'Draft', n: (k) => `${k} ${k === 1 ? 'draft' : 'drafts'}`, group: 'Drafts' },
+  expired: { word: 'Date passed', n: (k) => `${k} past the date`, group: 'Date passed' },
+  cancelled: { word: 'Cancelled', n: (k) => `${k} cancelled`, group: 'Cancelled' },
+  done: { word: 'Held', n: (k) => `${k} held`, group: 'Held' },
 };
 
 /** The line under a row's time: when it was approved, sent, sent back — or why it can't go live. */
@@ -268,22 +271,78 @@ function stateLine(o, s) {
     const sent = o.review_note ? 'Sent again' : 'Sent for review';
     return `${sent}${o.submitted_at ? ` ${formatDay(o.submitted_at)}` : ''} · you’ll hear by email`;
   }
+  // it can't go to the Conscious team without one (hasCover) — say so where the send button would be
+  if ((s === 'draft' || s === 'sent_back') && !hasCover(o)) {
+    return [s === 'sent_back' && o.reviewed_at && `Sent back ${formatDay(o.reviewed_at)}`, 'Add a cover photo to send it for review'].filter(Boolean).join(' · ');
+  }
+  // close to its date and not sent yet: say how close, so it goes in good time (no lead time is promised)
+  const soon = (s === 'draft' || s === 'sent_back') && reviewSoon(o.starts_at);
+  if (soon) {
+    return [s === 'sent_back' && o.reviewed_at && `Sent back ${formatDay(o.reviewed_at)}`, `Starts ${soon} — send it soon so there’s time to approve it`]
+      .filter(Boolean).join(' · ');
+  }
   if (s === 'sent_back') return o.reviewed_at ? `Sent back ${formatDay(o.reviewed_at)}` : null;
-  if (s === 'expired') return o.status === 'in_review' ? 'Its date came before our team could approve it.' : 'Its date has come, so it can’t go live.';
+  if (s === 'expired') return o.status === 'in_review' ? 'Its date came before the Conscious team could approve it.' : 'Its date has come, so it can’t go live.';
   return null;
 }
 
-/** One event on the organiser's dashboard, with its actions. */
+/**
+ * One event's actions — the same on its row (Past, a weekly class's dates) and
+ * on its card (Upcoming): the first always show, the rest fold into More.
+ */
+function eventActs({ o, s, t, nested, copied, onCopy, act }) {
+  const past = isPast(o);
+  const editTo = `/sanctuary/host/edit/${o.id}`;
+  return {
+    main: <>
+      {s === 'sent_back' && <Link className="sn-act strong" to={editTo}>Make changes</Link>}
+      {s === 'expired' && <Link className="sn-act strong" to={editTo}>Change the date</Link>}
+      {(s === 'draft' || s === 'sent_back') && canPublish(o) && (hasCover(o)
+        // a sent-back event: changed (and saved as a draft), it goes back from here
+        ? <button className={`sn-act${s === 'draft' ? ' strong' : ''}`} onClick={() => act(async () => { await checkRoom([o]); await setGatheringStatus(o.id, 'in_review'); }, 'Sent for review. You’ll hear by email when it’s live.')}>{s === 'sent_back' ? 'Send again' : 'Send for review'}</button>
+        // no cover photo: it can't go to the Conscious team yet, so the way there is the editor
+        : s === 'draft' && <Link className="sn-act strong" to={editTo}>Add a cover photo</Link>
+      )}
+      {(o.status === 'published' || o.status === 'cancelled') && <Link className="sn-act" to={`/sanctuary/host/rsvps/${o.id}`}>See guests ({t})</Link>}
+      {(s === 'draft' || s === 'in_review' || s === 'live' || s === 'now') && <Link className="sn-act" to={editTo}>Edit</Link>}
+    </>,
+    more: [
+      o.status === 'in_review' && (
+        <button key="w" className="sn-act" onClick={() => act(() => setGatheringStatus(o.id, 'draft'))}>Move back to drafts</button>
+      ),
+      !nested && <Link key="d" className="sn-act" to="/sanctuary/host/new" state={{ duplicateOf: o.id }}>Duplicate</Link>,
+      o.status === 'published' && !past && (
+        <button key="c" className="sn-act" onClick={() => onCopy(o.id)}>{copied === o.id ? 'Copied' : 'Copy link'}</button>
+      ),
+      o.status === 'published' && !past && (
+        <ConfirmButton key="x" title={`Cancel “${o.title}”?`} confirmLabel="Cancel event" keepLabel="Keep it on"
+          body={t ? `${t} ${t === 1 ? 'person has' : 'people have'} a place. Everyone who gave an email hears it’s off. This can’t be undone.` : 'It comes off the calendar. This can’t be undone.'}
+          onConfirm={() => act(() => setGatheringStatus(o.id, 'cancelled'))}>Cancel</ConfirmButton>
+      ),
+      o.status === 'draft' && (
+        <ConfirmButton key="del" title={`Delete the draft “${o.title}”?`} confirmLabel="Delete draft" body="It’s gone for good — it was never on the calendar."
+          onConfirm={() => act(() => deleteDraft(o.id))}>Delete</ConfirmButton>
+      ),
+    ],
+  };
+}
+
+/** Where a title (and a card) leads: a published event's own page (its owner strip has Edit and guests), or the editor for one not live yet. */
+const openTo = (o) => (o.status === 'published' ? `/sanctuary/${o.id}`
+  : o.status === 'draft' || o.status === 'in_review' ? `/sanctuary/host/edit/${o.id}` : null);
+
+/** "3 of 20 reserved" — only once guests could book. */
+const bookedLine = (o, t) => (o.status === 'published' || o.status === 'cancelled'
+  ? (o.capacity ? `${t} of ${o.capacity} reserved` : `${t} reserved`) : '');
+
+/** One event as a row: Past, and the dates under a weekly class's card. */
 function HostRow({ o, taken, copied, onCopy, act, nested = false }) {
   const t = taken[o.id] || 0;
-  const past = isPast(o);
   const s = hostEventState(o);
-  const editTo = `/sanctuary/host/edit/${o.id}`;
-  // the title opens what the row already offers: a published event's own page
-  // (its owner strip has Edit and guests), or the editor for one not live yet
-  const titleTo = o.status === 'published' ? `/sanctuary/${o.id}`
-    : o.status === 'draft' || o.status === 'in_review' ? editTo : null;
+  const titleTo = openTo(o);
   const line = stateLine(o, s);
+  const booked = bookedLine(o, t);
+  const { main, more } = eventActs({ o, s, t, nested, copied, onCopy, act });
   return (
     <li className={`sn-hrow st-${s}${nested ? ' nested' : ''}`}>
       <DateTile iso={o.starts_at} small />
@@ -298,49 +357,92 @@ function HostRow({ o, taken, copied, onCopy, act, nested = false }) {
         <span className="sn-row-meta">
           {formatWhen(o.starts_at, o.ends_at)}
           {elsewhere(o.location) ? <> · {elsewhere(o.location)}</> : null}
-          {o.status === 'published' || o.status === 'cancelled' ? <> · {o.capacity ? `${t} of ${o.capacity} reserved` : `${t} reserved`}</> : null}
+          {booked ? <> · {booked}</> : null}
         </span>
         {line && <span className="sn-hrow-state">{line}</span>}
-        {s === 'sent_back' && (
-          <p className="sn-hrow-note">{o.review_note ? <>Our team’s note: “{o.review_note}”</> : 'Our team would like a change before it goes on the calendar.'}</p>
-        )}
+        {s === 'sent_back' && <SentBackNote note={o.review_note} />}
       </div>
-      <RowActs
-        main={<>
-          {s === 'sent_back' && <Link className="sn-act strong" to={editTo}>Make changes</Link>}
-          {s === 'expired' && <Link className="sn-act strong" to={editTo}>Change the date</Link>}
-          {(s === 'draft' || s === 'sent_back') && canPublish(o) && (
-            // a sent-back event: changed (and saved as a draft), it goes back from here
-            <button className={`sn-act${s === 'draft' ? ' strong' : ''}`} onClick={() => act(async () => { await checkRoom([o]); await setGatheringStatus(o.id, 'in_review'); }, 'Sent for review. You’ll hear by email when it’s live.')}>{s === 'sent_back' ? 'Send again' : 'Send for review'}</button>
-          )}
-          {(o.status === 'published' || o.status === 'cancelled') && <Link className="sn-act" to={`/sanctuary/host/rsvps/${o.id}`}>See guests ({t})</Link>}
-          {(s === 'draft' || s === 'in_review' || s === 'live' || s === 'now') && <Link className="sn-act" to={editTo}>Edit</Link>}
-        </>}
-        more={[
-          o.status === 'in_review' && (
-            <button key="w" className="sn-act" onClick={() => act(() => setGatheringStatus(o.id, 'draft'))}>Move back to drafts</button>
-          ),
-          !nested && <Link key="d" className="sn-act" to="/sanctuary/host/new" state={{ duplicateOf: o.id }}>Duplicate</Link>,
-          o.status === 'published' && !past && (
-            <button key="c" className="sn-act" onClick={() => onCopy(o.id)}>{copied === o.id ? 'Copied' : 'Copy link'}</button>
-          ),
-          o.status === 'published' && !past && (
-            <ConfirmButton key="x" title={`Cancel “${o.title}”?`} confirmLabel="Cancel event" keepLabel="Keep it on"
-              body={t ? `${t} ${t === 1 ? 'person has' : 'people have'} a place. Everyone who gave an email hears it’s off. This can’t be undone.` : 'It comes off the calendar. This can’t be undone.'}
-              onConfirm={() => act(() => setGatheringStatus(o.id, 'cancelled'))}>Cancel</ConfirmButton>
-          ),
-          o.status === 'draft' && (
-            <ConfirmButton key="del" title={`Delete the draft “${o.title}”?`} confirmLabel="Delete draft" body="It’s gone for good — it was never on the calendar."
-              onConfirm={() => act(() => deleteDraft(o.id))}>Delete</ConfirmButton>
-          ),
-        ]}
-      />
+      <RowActs main={main} more={more} />
     </li>
   );
 }
 
-/** A weekly series as one entry; its dates open underneath. */
-function SeriesGroup({ rows, taken, copied, onCopy, act }) {
+const SentBackNote = ({ note }) => (
+  <p className="sn-hrow-note">{note ? <>The Conscious team’s note: “{note}”</> : 'The Conscious team would like a change before it goes on the calendar.'}</p>
+);
+
+/**
+ * Above each card, where it stands — the word, and what it means for them — so
+ * Approved and waiting tell apart at a glance: Approved is filled forest, the
+ * rest drawn in lines (In review dashed). The word carries it; colour only helps.
+ */
+const BAND = {
+  sent_back: 'Make the change, then send it again',
+  now: 'Guests are in',
+  in_review: 'Waiting for the Conscious team',
+  live: 'On the calendar — guests can book',
+  draft: 'Only you can see it',
+  expired: 'Its date came before it went live',
+  cancelled: 'Off the calendar',
+  done: 'Held',
+};
+const StateBand = ({ s, children }) => (
+  <p className={`sn-hcard-band st-${s}`}>
+    {children || (
+      <>
+        <span className={`sn-status st-${s}`}>{STATE[s].word}</span>
+        <span className="sn-hcard-say">{BAND[s]}</span>
+      </>
+    )}
+  </p>
+);
+
+/** The card's row: the places as the organiser's own bookings leave them (their rows come from the table, not the public RPC). */
+const asCard = (o, t, extra = {}) => ({ ...o, seats_left: o.capacity == null ? null : Math.max(0, o.capacity - t), ...extra });
+
+/** A card without a cover keeps its shape, and its frame says what goes there (it can't be sent for review without one). */
+const NO_COVER = 'No cover photo yet';
+
+/** The word on a card's way in, for its organiser: their live event's page, or its editor. */
+const cardGo = (o, s) => (s === 'live' || s === 'now' ? 'See it live' : openTo(o) ? 'Edit' : null);
+
+/**
+ * One event on Upcoming, as the postcard guests see (EventCard) — its photo,
+ * date, price and places — with where it stands above and its actions below,
+ * outside the card (its title's link is stretched over all of it).
+ */
+function HostCard({ o, taken, copied, onCopy, act }) {
+  const t = taken[o.id] || 0;
+  const s = hostEventState(o);
+  const line = stateLine(o, s);
+  const booked = bookedLine(o, t);
+  const { main, more } = eventActs({ o, s, t, nested: false, copied, onCopy, act });
+  return (
+    <li className={`sn-hcard st-${s}`}>
+      <div className="sn-hcard-card">
+        <StateBand s={s} />
+        <EventCard o={asCard(o, t)} showHost={false} to={openTo(o)} go={cardGo(o, s)} emptyPhoto={NO_COVER} />
+        <div className="sn-hcard-foot">
+          {(booked || line) && (
+            <p className="sn-hcard-meta">
+              {booked && <span className="sn-row-meta">{booked}</span>}
+              {line && <span className="sn-hrow-state">{line}</span>}
+            </p>
+          )}
+          {s === 'sent_back' && <SentBackNote note={o.review_note} />}
+          <RowActs main={main} more={more} />
+        </div>
+      </div>
+    </li>
+  );
+}
+
+/**
+ * A weekly class as one card — its next date's postcard, "and N more dates" —
+ * with where its dates stand above (one word when they agree, counts when they
+ * don't). Its dates open beside it as rows, each with its own actions.
+ */
+function SeriesCard({ rows, taken, copied, onCopy, act }) {
   const [open, setOpen] = useState(false);
   // where its dates stand, most urgent first: one word when they agree, counts when they don't
   const states = hostStateCounts(rows, { dates: true });
@@ -351,45 +453,53 @@ function SeriesGroup({ rows, taken, copied, onCopy, act }) {
   const live = rows.filter((o) => o.status === 'published' && !isPast(o));
   const drafts = rows.filter((o) => o.status === 'draft');
   const note = rows.find((o) => o.review_note && hostEventState(o) === 'sent_back')?.review_note;
+  const editFrom = (rows.find((o) => o.status !== 'cancelled' && canPublish(o)) || first).id;
+  const card = asCard(first, taken[first.id] || 0, { repeat: repeatLabel(weekdaysOf(rows)), more: rows.length - 1 });
   return (
-    <li className="sn-hseries">
-      <div className={`sn-hrow st-${lead}`}>
-        <DateTile iso={first.starts_at} small />
-        <div className="sn-hrow-main">
-          <div className="sn-hrow-tags">
-            <KindTag kind={first.kind} />
-            <span className="sn-repeat">{repeatLabel(weekdaysOf(rows))}</span>
-            {states.length === 1
-              ? <span className={`sn-status st-${lead}`}>{STATE[lead].word}</span>
-              : states.map(([s, k]) => <span key={s} className={`sn-status st-${s}`}>{STATE[s].n(k)}</span>)}
-          </div>
-          <span className="sn-row-title">{first.title}</span>
-          <span className="sn-row-meta">
-            {rows.length} dates · next {formatWhen(first.starts_at, first.ends_at)}{live.length ? ` · ${booked} reserved` : ''}
-          </span>
-          {note && <p className="sn-hrow-note">Our team’s note: “{note}”</p>}
-        </div>
-        <div className="sn-hrow-acts">
-          <button className="sn-act" aria-expanded={open} onClick={() => setOpen((v) => !v)}>{open ? 'Hide dates' : 'Show dates'}</button>
-          <Link className="sn-act" to={`/sanctuary/host/edit/${(rows.find((o) => o.status !== 'cancelled' && canPublish(o)) || first).id}`} state={{ scope: 'following' }}>Edit dates and details</Link>
-          {drafts.some(canPublish) && (
-            <button className="sn-act strong" onClick={() => act(async () => { await checkRoom(drafts); await setSeriesStatus(first.series_id, 'draft', 'in_review'); }, 'All dates sent for review. You’ll hear by email when they’re live.')}>Send all for review</button>
-          )}
-          {drafts.length > 0 && (
-            <ConfirmButton title={`Delete every draft date of “${first.title}”?`} confirmLabel="Delete drafts" body="Dates already on the calendar stay. The drafts are gone for good."
-              onConfirm={() => act(() => deleteSeriesDrafts(first.series_id))}>Delete drafts</ConfirmButton>
-          )}
-          {live.length > 0 && (
-            <ConfirmButton title={`Cancel all ${live.length} dates of “${first.title}”?`} confirmLabel={`Cancel ${live.length} dates`} keepLabel="Keep them on"
-              body={booked ? `${booked} ${booked === 1 ? 'place is' : 'places are'} booked across them; everyone who gave an email hears it’s off. This can’t be undone.` : 'They come off the calendar. This can’t be undone.'}
-              onConfirm={() => act(() => setSeriesStatus(first.series_id, 'published', 'cancelled'))}>Cancel all</ConfirmButton>
-          )}
+    <li className={`sn-hcard is-series st-${lead}${open ? ' is-open' : ''}`}>
+      <div className="sn-hcard-card">
+        <StateBand s={lead}>
+          {states.length === 1
+            ? <><span className={`sn-status st-${lead}`}>{STATE[lead].word}</span><span className="sn-hcard-say">{BAND[lead]}</span></>
+            : states.map(([s, k]) => <span key={s} className={`sn-status st-${s}`}>{STATE[s].n(k)}</span>)}
+        </StateBand>
+        <EventCard o={card} showHost={false} to={openTo(first)} go={cardGo(first, hostEventState(first))} emptyPhoto={NO_COVER} />
+        <div className="sn-hcard-foot">
+          <p className="sn-hcard-meta">
+            <span className="sn-row-meta">{rows.length} dates · next {formatWhen(first.starts_at, first.ends_at)}{live.length ? ` · ${booked} reserved` : ''}</span>
+          </p>
+          {note && <p className="sn-hrow-note">The Conscious team’s note: “{note}”</p>}
+          <RowActs
+            main={<>
+              <button className="sn-act" aria-expanded={open} onClick={() => setOpen((v) => !v)}>{open ? 'Hide dates' : 'Show dates'}</button>
+              {drafts.some(canPublish) && (drafts.every(hasCover)
+                ? <button className="sn-act strong" onClick={() => act(async () => { await checkRoom(drafts); await setSeriesStatus(first.series_id, 'draft', 'in_review'); }, 'All dates sent for review. You’ll hear by email when they’re live.')}>Send all for review</button>
+                // the dates share their photos, so "this and later dates" gives every one its cover
+                : <Link className="sn-act strong" to={`/sanctuary/host/edit/${(drafts.find(canPublish) || drafts[0]).id}`} state={{ scope: 'following' }}>Add a cover photo</Link>
+              )}
+              <Link className="sn-act" to={`/sanctuary/host/edit/${editFrom}`} state={{ scope: 'following' }}>Edit dates and details</Link>
+            </>}
+            more={[
+              drafts.length > 0 && (
+                <ConfirmButton key="dd" title={`Delete every draft date of “${first.title}”?`} confirmLabel="Delete drafts" body="Dates already on the calendar stay. The drafts are gone for good."
+                  onConfirm={() => act(() => deleteSeriesDrafts(first.series_id))}>Delete drafts</ConfirmButton>
+              ),
+              live.length > 0 && (
+                <ConfirmButton key="ca" title={`Cancel all ${live.length} dates of “${first.title}”?`} confirmLabel={`Cancel ${live.length} dates`} keepLabel="Keep them on"
+                  body={booked ? `${booked} ${booked === 1 ? 'place is' : 'places are'} booked across them; everyone who gave an email hears it’s off. This can’t be undone.` : 'They come off the calendar. This can’t be undone.'}
+                  onConfirm={() => act(() => setSeriesStatus(first.series_id, 'published', 'cancelled'))}>Cancel all</ConfirmButton>
+              ),
+            ]}
+          />
         </div>
       </div>
       {open && (
-        <ul className="sn-hlist sn-hlist-nested">
-          {rows.map((o) => <HostRow key={o.id} o={o} taken={taken} copied={copied} onCopy={onCopy} act={act} nested />)}
-        </ul>
+        <div className="sn-hcard-dates">
+          <h4 className="sn-hcard-dates-h">Every date</h4>
+          <ul className="sn-hlist sn-hlist-nested">
+            {rows.map((o) => <HostRow key={o.id} o={o} taken={taken} copied={copied} onCopy={onCopy} act={act} nested />)}
+          </ul>
+        </div>
       )}
     </li>
   );
@@ -424,7 +534,7 @@ function GetStarted({ gaps, hasEvents }) {
     },
     {
       key: 'event', done: hasEvents, title: 'Create your first event',
-      text: hasEvents ? 'Done — you’ll find it below.' : 'Our team looks at each event before it goes live; you’ll hear by email.',
+      text: hasEvents ? 'Done — you’ll find it below.' : 'The Conscious team looks at each event before it goes live, so send it well before the day. You’ll hear by email.',
       to: '/sanctuary/host/new', go: 'Create an event',
     },
   ];
@@ -484,7 +594,9 @@ function Dashboard({ host }) {
     }
   }, []);
   useEffect(() => { load(); }, [load]);
-  useEffect(() => { setPage(0); }, [tab, query]);
+  // Upcoming, narrowed to one state from the counts above it (null: all of it)
+  const [only, setOnly] = useState(null);
+  useEffect(() => { setPage(0); }, [tab, query, only]);
 
   const split = useMemo(() => {
     const { upcoming, drafts, past } = splitHostOfferings(rows || []);
@@ -502,24 +614,23 @@ function Dashboard({ host }) {
   const TABS = [['upcoming', 'Upcoming'], ['past', 'Past']];
   const q = query.trim().toLowerCase();
   const list = useMemo(() => split[tab].filter((o) => !q || `${o.title} ${o.location}`.toLowerCase().includes(q)), [split, tab, q]);
-  // Past stays date by date. Upcoming shows a weekly class once, in parts by
-  // where each stands, most urgent first (a series by its most urgent date);
-  // within a part, soonest first.
-  const entries = useMemo(() => {
+  // Past stays date by date. Upcoming is one grid of cards, a weekly class once,
+  // most urgent first (HOST_STATE_ORDER; a class by its most urgent date), then
+  // soonest first — each card says where it stands, so no headings between them.
+  const sorted = useMemo(() => {
     if (tab === 'past') return list.map((o) => ({ key: o.id, row: o }));
     const rank = (e) => HOST_STATE_ORDER.indexOf(e.group);
     return groupHostSeries(list)
       .map((e) => ({ ...e, group: e.series ? hostStateCounts(e.series, { dates: true })[0][0] : hostEventState(e.row) }))
       .sort((a, b) => rank(a) - rank(b));
   }, [list, tab]);
+  // how many stand where (after any search), most urgent first: the counts above the grid
+  const counts = useMemo(() => (tab === 'past' ? []
+    : HOST_STATE_ORDER.map((g) => [g, sorted.filter((e) => e.group === g).length]).filter(([, n]) => n)), [sorted, tab]);
+  const entries = only && tab === 'upcoming' ? sorted.filter((e) => e.group === only) : sorted;
   const shown = entries.slice(page * DASH_PAGE, (page + 1) * DASH_PAGE);
-  const parts = [];
-  for (const e of shown) {
-    const last = parts[parts.length - 1];
-    if (last && last.group === e.group) last.entries.push(e);
-    else parts.push({ group: e.group, entries: [e] });
-  }
-  const partSize = (g) => entries.filter((e) => e.group === g).length;
+  // a count that's gone (its last event sent, say) lets go of the filter
+  useEffect(() => { if (only && !counts.some(([g]) => g === only)) setOnly(null); }, [counts, only]);
   const shared = { taken, copied, onCopy: copyLink, act };
   const count = (k) => (rows ? (k === 'past' ? split[k].length : groupHostSeries(split[k]).length) : '–');
   const gaps = profileGaps(host);
@@ -566,9 +677,25 @@ function Dashboard({ host }) {
         </label>
       </div>
 
+      {/* where Upcoming stands, at a glance — and a way to see just one kind */}
+      {tab === 'upcoming' && counts.length > 1 && (
+        <div className="sn-overview" role="group" aria-label="Show only">
+          <button type="button" className={`sn-overview-item is-all${only ? '' : ' on'}`} aria-pressed={!only} onClick={() => setOnly(null)}>
+            All <span className="sn-overview-n">{sorted.length}</span>
+          </button>
+          {counts.map(([g, n]) => (
+            <button key={g} type="button" className={`sn-overview-item st-${g}${only === g ? ' on' : ''}`} aria-pressed={only === g}
+              onClick={() => setOnly(only === g ? null : g)}>
+              <span className="sn-overview-n">{n}</span> {STATE[g].n(n).replace(/^\d+ /, '')}
+            </button>
+          ))}
+        </div>
+      )}
+
       {failure && <p className="sn-failure" role="alert">{failure}</p>}
 
-      <div className="sn-frame" role="tabpanel" id="sn-dpanel" aria-labelledby={`sn-dtab-${tab}`}>
+      {/* Upcoming is cards, so no frame round them; Past stays a framed list */}
+      <div className={`sn-frame${tab === 'upcoming' && entries.length ? ' is-cards' : ''}`} role="tabpanel" id="sn-dpanel" aria-labelledby={`sn-dtab-${tab}`}>
         {!rows ? <PageSkeleton kind="list" label="Loading your events" /> : entries.length === 0 ? (
           q ? (
             <div className="sn-empty sn-empty-in">
@@ -581,7 +708,7 @@ function Dashboard({ host }) {
               <p className="sn-empty-h">{tab === 'past' ? 'Nothing in the past yet.' : 'Nothing coming up yet.'}</p>
               <p>{tab === 'past'
                 ? 'Events you’ve held land here once they’re over.'
-                : 'Create an event and send it for review. Drafts, events waiting for our team and approved ones all show here.'}</p>
+                : 'Create an event and send it for review. Drafts, events waiting for the Conscious team and approved ones all show here.'}</p>
               {tab !== 'past' && !setup && <button className="btn" onClick={() => navigate('/sanctuary/host/new')}>Create an event</button>}
             </div>
           )
@@ -589,21 +716,13 @@ function Dashboard({ host }) {
           <ul className="sn-hlist">
             {shown.map((e) => <HostRow key={e.key} o={e.row} {...shared} />)}
           </ul>
-        ) : parts.map(({ group, entries: part }) => (
-          <section key={group} className={`sn-part st-${group}`} aria-labelledby={`sn-part-${group}`}>
-            <div className="sn-part-head">
-              <h2 id={`sn-part-${group}`} className="sn-part-h">
-                {STATE[group].group}<span className="sn-part-n">{partSize(group)}</span>
-              </h2>
-              {STATE[group].hint && <p className="sn-part-hint">{STATE[group].hint}</p>}
-            </div>
-            <ul className="sn-hlist">
-              {part.map((e) => (e.series
-                ? <SeriesGroup key={e.key} rows={e.series} {...shared} />
-                : <HostRow key={e.key} o={e.row} {...shared} />))}
-            </ul>
-          </section>
-        ))}
+        ) : (
+          <ul className="sn-cards sn-hcards" aria-label={only ? STATE[only].group : 'Coming up'}>
+            {shown.map((e) => (e.series
+              ? <SeriesCard key={e.key} rows={e.series} {...shared} />
+              : <HostCard key={e.key} o={e.row} {...shared} />))}
+          </ul>
+        )}
         {rows && <Pager page={page} size={DASH_PAGE} total={entries.length} onPage={setPage} label="Pages of your events" />}
       </div>
     </div>
@@ -660,14 +779,14 @@ const ERROR_OF = {
   kind: 'kind', title: 'title', description: 'description', startDate: 'start', startTime: 'start',
   endDate: 'end', endTime: 'end', where: 'location', location: 'location', price: 'price', capacity: 'capacity',
   repeat: 'repeat', weekdays: 'repeat', untilDate: 'repeat',
-  videoMode: 'video', videoUrl: 'video', videoPath: 'video',
+  videoMode: 'video', videoUrl: 'video', videoPath: 'video', imagePaths: 'photos',
 };
 
 // Fields that move the wanted time — changing one clears a "the Sanctuary is taken" error.
 const ROOM_FIELDS = new Set(['where', 'startDate', 'startTime', 'endDate', 'endTime', 'repeat', 'weekdays', 'untilDate']);
 
 // The order the form reads in, so a failed save lands on the first problem.
-const ERROR_ORDER = ['kind', 'title', 'location', 'start', 'end', 'repeat', 'room', 'price', 'capacity', 'description', 'video'];
+const ERROR_ORDER = ['kind', 'title', 'location', 'start', 'end', 'repeat', 'room', 'price', 'capacity', 'description', 'photos', 'video'];
 
 /** A busy slot on the day being looked at: '7 – 9 pm', or the whole span when it runs over days. */
 const slotLabel = (b) => (isoToIstParts(b.starts_at).date === isoToIstParts(b.ends_at).date
@@ -753,44 +872,39 @@ const Step = ({ title, note, children }) => (
   </section>
 );
 
-/** The calendar row as visitors will see it, built from the form as typed. Not a link: there is no page yet. */
+/**
+ * The card visitors will see on the calendar, built from the form as typed.
+ * Nothing on it is a link: there is no page yet. The photos are its carousel:
+ * with two or more it works here as it will on the calendar (try the arrows);
+ * with fewer, its arrow and dots are drawn faint, and a line says what more do.
+ */
 function Preview({ value, hostName, repeat, more, editing }) {
-  const img = imageUrl(value.image_path);
-  const when = value.starts_at ? formatWhen(value.starts_at, value.ends_at || undefined) : 'Pick a date and time';
+  const n = eventPhotos(value).length;
   return (
-    <div className="sn-pv">
-      {value.starts_at ? <DateTile iso={value.starts_at} /> : (
-        <div className="sn-tile is-empty" aria-hidden="true">
-          <span className="sn-tile-dow">&nbsp;</span><span className="sn-tile-day">–</span><span className="sn-tile-mon">&nbsp;</span>
-        </div>
-      )}
-      <div className="sn-row-main">
-        <span className="sn-row-tags">
-          <KindTag kind={value.kind} />
-          {repeat && <span className="sn-repeat">{repeat}</span>}
-          <VideoTag o={value} />
-        </span>
-        <span className={`sn-row-title${value.title ? '' : ' is-empty'}`}>{value.title || 'Your title'}</span>
-        <span className="sn-row-meta">
-          {when}
-          {elsewhere(value.location) ? <> · {elsewhere(value.location)}</> : null}
-          {hostName ? <> · with {hostName}</> : null}
-          {more ? <> · and {more} more {more === 1 ? 'date' : 'dates'}</> : null}
-        </span>
-      </div>
-      {img && <img className="sn-row-img" src={img} alt="" />}
-      <div className="sn-row-side">
-        <span className="sn-price">{priceLabel(value.price_inr)}</span>
-        {/* editing: some places may be taken already, so show the total, not what's left */}
-        <span className="sn-seats">{editing && value.capacity ? `${value.capacity} ${value.capacity === 1 ? 'place' : 'places'}` : seatsLabel(value.capacity, value.capacity)}</span>
-      </div>
+    <div className="sn-pv-card">
+      <EventCard
+        heading="p"
+        emptyTitle="Your title"
+        emptyPhoto="Your cover photo goes here"
+        ghostMore
+        o={{ ...value, id: null, host_name: hostName, repeat, more, seats_left: value.capacity }}
+        // editing: some places may be taken already, so show the total, not what's left
+        seats={editing && value.capacity ? `${value.capacity} ${value.capacity === 1 ? 'place' : 'places'}` : undefined}
+      />
+      <p className="sn-pv-cap">
+        {n >= 2
+          ? `The cover first, then people swipe or tap the arrows through all ${n} photos. Try it here.`
+          : n === 1
+            ? 'Add more photos and people swipe through them, cover first, as the arrow and dots show.'
+            : 'The cover leads the card. Add more photos and people swipe through them, as the arrow and dots show.'}
+      </p>
     </div>
   );
 }
 
 /**
  * A weekly class's dates from here on, with what the new days or last date
- * change: dates added (new ones go to our team first, unless it's all drafts)
+ * change: dates added (new ones go to the Conscious team first, unless it's all drafts)
  * and dates taken off (anyone booked hears it's off).
  */
 function LaterDates({ check, plan, weekdays, addStatus, booked, current }) {
@@ -813,7 +927,7 @@ function LaterDates({ check, plan, weekdays, addStatus, booked, current }) {
     <>
       <div className="sn-repeat-preview" aria-live="polite">
         <p><strong>{repeatLabel(weekdays)}</strong>, {seriesSummary(check.dates)}.</p>
-        {plan.add.length > 0 && <p>Adds {daysWords(plan.add)}{addStatus === 'draft' ? '.' : ' — new dates go to our team before they’re on the calendar.'}</p>}
+        {plan.add.length > 0 && <p>Adds {daysWords(plan.add)}{addStatus === 'draft' ? '.' : ' — new dates go to the Conscious team before they’re on the calendar.'}</p>}
         {plan.drop.length > 0 && <p>Takes off {daysWords(plan.drop.map(dayOfRow))}{booked ? ` — ${booked} booked on ${plan.drop.length === 1 ? 'it' : 'them'} will hear it’s off` : ''}.</p>}
         {!plan.add.length && !plan.drop.length && <p>The dates stay as they are.</p>}
       </div>
@@ -844,6 +958,7 @@ function Editor({ userId, hostName, place = '' }) {
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [photoFailure, setPhotoFailure] = useState(null);
+  const [framing, setFraming] = useState(null); // { items: [{ source, replace? }], at } — photos waiting for the framing tool
   const [dragging, setDragging] = useState(false);
   const [multiDay, setMultiDay] = useState(false);
   const [clip, setClip] = useState({ busy: false, progress: 0, failure: null });
@@ -894,7 +1009,7 @@ function Editor({ userId, hostName, place = '' }) {
       const kept = JSON.parse(localStorage.getItem(draftKey) || 'null');
       if (kept && JSON.stringify(kept) !== initial.current) {
         // a draft kept by an older version may lack newer fields: lay it over the defaults
-        setForm({ ...emptyOfferingForm(), ...NO_REPEAT, ...withWhere(kept) }); setRestored(true);
+        setForm({ ...emptyOfferingForm(), ...NO_REPEAT, ...withPhotos(withWhere(kept)) }); setRestored(true);
         if (kept.endDate) setMultiDay(true);
       }
     } catch { /* a broken draft is ignored */ }
@@ -1012,17 +1127,55 @@ function Editor({ userId, hostName, place = '' }) {
   const oneDay = () => { setMultiDay(false); update({ endDate: '' }); };
   const manyDays = () => { setMultiDay(true); if (form.startDate) update({ endDate: addDays(form.startDate, 1) }); };
 
-  const upload = async (file) => {
-    if (!file) return;
-    setUploading(true); setPhotoFailure(null);
-    try { const path = await uploadImage(userId, file); update({ imagePath: path }); } catch (err) { setPhotoFailure(err.message || 'That photo didn’t upload. Try again, or try another one.'); }
-    setUploading(false);
+  // Photos: the first is the cover. Each goes through the framing tool first
+  // (PhotoFramer): cut to the events' one shape, 4:5, and the framed copy is what
+  // uploads. Several chosen at once are framed one after another, each joining
+  // the list as it lands; Reframe puts one already added back in the tool and
+  // swaps in the new copy. A photo taken off the list stays in storage — a saved
+  // path is shared by a weekly class's dates and by duplicates, so the editor
+  // never deletes one.
+  const photos = formPhotos(form);
+  const photoRoom = LIMITS.eventPhotosMax - photos.length;
+  const setPhotos = (next) => update({ imagePaths: next });
+  const addPhotos = (files) => {
+    const list = [...(files || [])];
+    if (!list.length) return;
+    setPhotoFailure(null);
+    let problem = null;
+    const fine = list.filter((file) => {
+      if (!IMAGE_TYPES.includes(file.type)) { problem = 'Use a JPG, PNG or WebP image.'; return false; }
+      if (file.size > PHOTO_PICK_MAX_BYTES) { problem = 'Photos up to 20 MB, please.'; return false; }
+      return true;
+    });
+    if (fine.length > photoRoom) problem = `An event carries up to ${LIMITS.eventPhotosMax} photos — the rest weren’t added.`;
+    if (problem) setPhotoFailure(problem);
+    const take = fine.slice(0, Math.max(0, photoRoom));
+    if (take.length) setFraming({ items: take.map((file) => ({ source: file })), at: 0 });
   };
-  const onPick = (e) => { const file = e.target.files?.[0]; e.target.value = ''; upload(file); };
+  const reframe = (path) => { setPhotoFailure(null); setFraming({ items: [{ source: { path }, replace: path }], at: 0 }); };
+  const nextFrame = () => setFraming((f) => (f && f.at + 1 < f.items.length ? { ...f, at: f.at + 1 } : null));
+  /** The framed copy: uploaded, then added (or swapped in for the one reframed). A failure is shown in the tool. */
+  const useFramed = async (file) => {
+    const item = framing.items[framing.at];
+    setUploading(true);
+    try {
+      const path = await uploadImage(userId, file);
+      setForm((f) => ({
+        ...f,
+        imagePaths: item.replace
+          ? formPhotos(f).map((p) => (p === item.replace ? path : p))
+          : [...formPhotos(f), path].slice(0, LIMITS.eventPhotosMax),
+      }));
+      // a cover now: "add a cover photo" no longer applies
+      setErrors((e) => { if (!e.photos) return e; const next = { ...e }; delete next.photos; return next; });
+    } finally { setUploading(false); }
+    nextFrame();
+  };
+  const onPick = (e) => { const files = [...(e.target.files || [])]; e.target.value = ''; addPhotos(files); };
   const drop = {
     onDragOver: (e) => { e.preventDefault(); if (!uploading) setDragging(true); },
     onDragLeave: (e) => { if (!e.currentTarget.contains(e.relatedTarget)) setDragging(false); },
-    onDrop: (e) => { e.preventDefault(); setDragging(false); if (!uploading) upload(e.dataTransfer.files?.[0]); },
+    onDrop: (e) => { e.preventDefault(); setDragging(false); if (!uploading) addPhotos(e.dataTransfer.files); },
   };
 
   const dropClip = (path) => {
@@ -1060,7 +1213,7 @@ function Editor({ userId, hostName, place = '' }) {
     const id = {
       kind: 'sn-e-kind-event', title: 'sn-e-title', start: 'sn-e-date', end: 'sn-e-end', room: 'sn-e-date',
       repeat: form.weekdays.length ? 'sn-e-until' : 'sn-e-day-1', location: form.where === 'outside' ? 'sn-e-loc' : 'sn-e-where-sanctuary', price: 'sn-e-price',
-      capacity: 'sn-e-cap', description: 'sn-e-desc', video: 'sn-e-video',
+      capacity: 'sn-e-cap', description: 'sn-e-desc', photos: 'sn-e-photos', video: 'sn-e-video',
     }[key];
     const el = id && document.getElementById(id);
     if (!el) return;
@@ -1075,7 +1228,9 @@ function Editor({ userId, hostName, place = '' }) {
       requestAnimationFrame(() => document.getElementById('sn-e-failure')?.scrollIntoView({ block: 'center' }));
       return;
     }
-    const { errors: errs, value: row0 } = validateOffering(form);
+    // a cover photo: to send it for review, and to keep one that's in review or live; never for a draft
+    const needCover = status === 'in_review' || isPublished || original?.status === 'in_review';
+    const { errors: errs, value: row0 } = validateOffering(form, { needCover });
     const rep = weekly ? validateRepeat(form) : { errors: {}, dates: [] };
     Object.assign(errs, rep.errors);
     if (laterCheck) Object.assign(errs, laterCheck.errors);
@@ -1109,16 +1264,19 @@ function Editor({ userId, hostName, place = '' }) {
     setErrors(errs);
     if (Object.keys(errs).length) { setBusy(false); goToError(errs); return; }
     const row = { ...row0, ...(status ? { status } : {}) };
+    // before POS migration 20261201000000 the event is saved with its cover photo only
+    let photosLeftOut = false;
+    const opts = { onPhotosLeftOut: () => { photosLeftOut = true; } };
     try {
       if (following) {
         // new dates first, then every later date's details; taking dates off can't be undone, so last
-        if (change?.add.length) await createSeries(userId, seriesRows(fromForm, { ...row0, status: addStatus }, change.add, original.series_id));
-        await updateSeries(original.series_id, original.starts_at, row0, form.startTime, durationMinutes(row0));
+        if (change?.add.length) await createSeries(userId, seriesRows(fromForm, { ...row0, status: addStatus }, change.add, original.series_id), opts);
+        await updateSeries(original.series_id, original.starts_at, row0, form.startTime, durationMinutes(row0), opts);
         for (const o of change?.drop || []) await takeOff(o);
       } else if (weekly) {
-        await createSeries(userId, seriesRows(form, row, rep.dates, crypto.randomUUID()));
+        await createSeries(userId, seriesRows(form, row, rep.dates, crypto.randomUUID()), opts);
       } else {
-        await saveGathering(userId, row, gid || null);
+        await saveGathering(userId, row, gid || null, opts);
       }
       // a clip uploaded here and then left on the other tab would sit in storage unused
       if (form.videoPath && row0.video_path !== form.videoPath) dropClip(form.videoPath);
@@ -1127,14 +1285,15 @@ function Editor({ userId, hostName, place = '' }) {
       // where the event now stands: what was asked for, or (a save of a live or
       // in-review event, or of its later dates) what it already was
       const now = status || original?.status;
-      const added = change?.add.length ? `${datesWord(change.add.length)} added${addStatus === 'draft' ? '' : ' — new dates go live once our team approves them'}.` : '';
+      const added = change?.add.length ? `${datesWord(change.add.length)} added${addStatus === 'draft' ? '' : ' — new dates go live once the Conscious team approves them'}.` : '';
       const dropped = change?.drop.length ? `${datesWord(change.drop.length)} taken off.` : '';
       const notice = following ? ['Every later date is updated.', added, dropped].filter(Boolean).join(' ')
         : status === 'in_review' ? (weekly ? 'All dates sent for review. You’ll hear by email when they’re live.' : 'Sent for review. You’ll hear by email when it’s live.')
           : status === 'draft' ? 'Saved as a draft. Only you can see it.'
-            : now === 'in_review' ? 'Changes saved. It goes live once our team approves it.'
+            : now === 'in_review' ? 'Changes saved. It goes live once the Conscious team approves it.'
               : 'Changes saved. They’re live now.';
-      navigate('/sanctuary/host', { state: { notice } });
+      const photoNote = photosLeftOut ? ' Only the first photo was saved — the others can’t be kept just yet. Add them again in a little while.' : '';
+      navigate('/sanctuary/host', { state: { notice: `${notice}${photoNote}` } });
     } catch (err) {
       // 23P01: two saves raced for the same time and the other one won
       setFailure(err.code === '23P01' ? 'Someone has just taken that time at the Sanctuary. Pick another time.' : err.message || 'Could not save. Please try again.');
@@ -1145,20 +1304,22 @@ function Editor({ userId, hostName, place = '' }) {
   };
 
   const errorCount = Object.keys(errors).length;
-  const missing = [!value.title && 'a title', !value.starts_at && 'a date'].filter(Boolean);
+  const missing = [!value.title && 'a title', !value.starts_at && 'a date', !value.image_path && 'a cover photo'].filter(Boolean);
   const heading = following ? 'Edit this and later dates' : gid ? 'Edit event' : duplicateOf ? 'Duplicate event' : 'New event';
   const inReview = original?.status === 'in_review';
   const sideNote = following
     ? 'Saving updates this date and every later one.'
     : isPublished
-      ? 'This is live. Your changes show straight away; our team may take another look.'
+      ? 'This is live. Your changes show straight away; the Conscious team may take another look.'
       : inReview
-        ? 'This is waiting for review. Your changes save to it, and it goes on the calendar once our team approves it.'
+        ? 'This is waiting for review. Your changes save to it, and it goes on the calendar once the Conscious team approves it.'
         : weekly && seriesOk
-          ? `Submitting sends all ${repeatCheck.dates.length} dates for review together. Once our team approves them, they’re on the calendar and you’ll hear by email.`
+          ? `Submitting sends all ${repeatCheck.dates.length} dates for review together. Once the Conscious team approves them, they’re on the calendar and you’ll hear by email. Send them well before the first date.`
           : form.where === 'outside'
-            ? 'Our team looks at every event first; once approved, this one is in Linda’s curation of what’s on around Auroville, and you’ll hear by email. A draft stays here, where only you can see it.'
-            : 'Our team looks at every event before it goes on the Sanctuary’s calendar; you’ll hear by email. A draft stays here, where only you can see it.';
+            ? 'The Conscious team looks at every event first, so send it well before the day. Once approved, it’s in Linda’s curation of what’s on around Auroville, and you’ll hear by email. A draft stays here, where only you can see it.'
+            : 'The Conscious team looks at every event before it goes on the Sanctuary’s calendar, so send it well before the day. You’ll hear by email. A draft stays here, where only you can see it.';
+  // not sent yet and close to its date: say how close (no lead time is promised)
+  const soon = !isPublished && !inReview && !following ? reviewSoon(value.starts_at) : null;
   const descLen = form.description.length;
 
   return (
@@ -1263,7 +1424,9 @@ function Editor({ userId, hostName, place = '' }) {
                   <input id="sn-e-start" type="time" value={form.startTime} onChange={set('startTime')} onBlur={blurCheck('start')} />
                 </Field>
                 <Field label="Ends on" htmlFor="sn-e-enddate">
-                  <input id="sn-e-enddate" type="date" value={form.endDate} min={form.startDate || undefined} onChange={set('endDate')} disabled={following} onBlur={blurCheck('end')} />
+                  <input id="sn-e-enddate" type="date" value={form.endDate} min={form.startDate || undefined}
+                    max={form.startDate ? addDays(form.startDate, LIMITS.maxDays) : undefined}
+                    onChange={set('endDate')} disabled={following} onBlur={blurCheck('end')} />
                 </Field>
                 <Field label="End time" error={errors.end} htmlFor="sn-e-end">
                   <input id="sn-e-end" type="time" value={form.endTime} onChange={set('endTime')} onBlur={blurCheck('end')} />
@@ -1290,6 +1453,13 @@ function Editor({ userId, hostName, place = '' }) {
                 ? <button type="button" className="sn-act" onClick={oneDay}>Make it one day</button>
                 : <button type="button" className="sn-act" onClick={manyDays}>Make it multi-day</button>)}
             </div>
+            {!following && (
+              <p className="sn-hint sn-when-limit">
+                {showEndDate
+                  ? `Up to ${LIMITS.maxDays} days from start to end.`
+                  : `One event can run up to ${LIMITS.maxDays} days — make it multi-day for longer.${!gid && !weekly ? ' For something every week, choose Weekly below.' : ''}`}
+              </p>
+            )}
 
             {!gid && (
               <Group label="Repeats" id="sn-e-repeat-l" error={errors.repeat}>
@@ -1313,8 +1483,11 @@ function Editor({ userId, hostName, place = '' }) {
                     ))}
                   </div>
                 </Group>
-                <Field label="Last date" htmlFor="sn-e-until">
-                  <input id="sn-e-until" type="date" value={form.untilDate} min={form.startDate || undefined} onChange={set('untilDate')} onBlur={blurCheck('repeat')} />
+                <Field label="Last date" htmlFor="sn-e-until"
+                  hint={`Up to ${LIMITS.seriesMaxWeeks} weeks after the first date — ${LIMITS.seriesMaxDates} dates at most.`}>
+                  <input id="sn-e-until" type="date" value={form.untilDate} min={form.startDate || undefined}
+                    max={form.startDate ? addDays(form.startDate, LIMITS.seriesMaxWeeks * 7) : undefined}
+                    onChange={set('untilDate')} onBlur={blurCheck('repeat')} />
                 </Field>
                 {showLater ? (
                   <LaterDates check={laterCheck} plan={plan} weekdays={form.weekdays} addStatus={addStatus} booked={dropBooked}
@@ -1362,31 +1535,71 @@ function Editor({ userId, hostName, place = '' }) {
             </Field>
           </Step>
 
-          <Step title="Photo" note="Optional">
-            <div className={`sn-photo${dragging ? ' drag' : ''}`} {...drop}>
-              {form.imagePath ? (
-                <>
-                  <img src={imageUrl(form.imagePath)} alt="" />
-                  <div className="sn-photo-acts">
-                    <label className="sn-act">
-                      {uploading ? 'Uploading…' : 'Replace'}
-                      <input type="file" className="sr-only" accept={IMAGE_TYPES.join(',')} onChange={onPick} disabled={uploading} />
-                    </label>
-                    <button type="button" className="sn-act" aria-label="Remove photo" disabled={uploading} onClick={() => update({ imagePath: null })}>Remove</button>
-                  </div>
-                </>
-              ) : (
-                <label className="sn-photo-drop">
-                  <input type="file" className="sr-only" accept={IMAGE_TYPES.join(',')} onChange={onPick} disabled={uploading} />
-                  <span className="sn-photo-drop-h">{uploading ? 'Uploading…' : 'Add a photo'}</span>
-                  <span className="sn-hint">Choose one<span className="sn-photo-dnd">, or drop it here</span>. JPG, PNG or WebP, up to 5 MB.</span>
+          {/* The cover is required (hasCover): said in the heading, on the empty drop
+              zone, in the hint under it and in the panel's to-do — before anyone is
+              told off for it. Drafts save without one. */}
+          <Step title="Photos" note={photos.length ? undefined : 'A cover photo is required'}>
+            <div className={`sn-photos${dragging ? ' drag' : ''}${errors.photos ? ' has-error' : ''}`} {...drop}>
+              {photos.length > 0 && (
+                <ul className="sn-photos-list">
+                  {photos.map((path, i) => (
+                    <li key={path} className={`sn-photos-item${i === 0 ? ' is-cover' : ''}`}>
+                      <div className="sn-photos-frame">
+                        <img src={imageUrl(path)} alt="" />
+                        {i === 0 && <span className="sn-photos-tag">Cover</span>}
+                        <button type="button" className="sn-photos-x" aria-label={`Remove photo ${i + 1}`} onClick={() => setPhotos(photos.filter((x) => x !== path))}>×</button>
+                      </div>
+                      <div className="sn-photos-acts">
+                        <button type="button" className="sn-act" onClick={() => reframe(path)} disabled={uploading} aria-label={`Reframe photo ${i + 1}`}>Reframe</button>
+                        {i > 0 && <button type="button" className="sn-act" onClick={() => setPhotos(coverPhoto(photos, path))}>Make cover</button>}
+                        {photos.length > 1 && (
+                          <>
+                            <button type="button" className="sn-act sn-photos-move" aria-label={`Move photo ${i + 1} earlier`} disabled={i === 0} onClick={() => setPhotos(movePhoto(photos, path, -1))}>←</button>
+                            <button type="button" className="sn-act sn-photos-move" aria-label={`Move photo ${i + 1} later`} disabled={i === photos.length - 1} onClick={() => setPhotos(movePhoto(photos, path, 1))}>→</button>
+                          </>
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {photoRoom > 0 && (
+                <label className={`sn-photo-drop${photos.length ? ' is-more' : ' is-cover'}`}>
+                  <input id="sn-e-photos" type="file" className="sr-only" accept={IMAGE_TYPES.join(',')} multiple onChange={onPick} disabled={uploading}
+                    aria-invalid={errors.photos ? true : undefined} aria-describedby="sn-e-photos-note" />
+                  <span className="sn-photo-drop-h">{uploading ? 'Uploading…' : photos.length ? 'Add more photos' : 'Add a cover photo'}</span>
+                  <span className="sn-hint">
+                    {photos.length ? `Choose up to ${photoRoom} more` : `The first one you add is the cover. Choose up to ${LIMITS.eventPhotosMax}`}
+                    <span className="sn-photo-dnd">, or drop them here</span>. You’ll frame each one next. JPG, PNG or WebP, up to 20 MB each.
+                  </span>
                 </label>
               )}
             </div>
             {photoFailure
               ? <p className="sn-failure" role="alert">{photoFailure}</p>
-              : <p className="sn-hint">It leads the event’s row on the calendar and the top of its page, shown whole and never cropped.</p>}
+              : errors.photos
+                ? <p className="sn-err" id="sn-e-photos-note" role="alert">{errors.photos}</p>
+                : (
+                  <p className="sn-hint" id="sn-e-photos-note">
+                    {photos.length > 1 ? `${photos.length} of ${LIMITS.eventPhotosMax}. ` : ''}
+                    {photos.length
+                      ? 'The first photo is the cover: it leads the event’s card on the calendar and the top of its page. With more than one, people swipe through them. Every photo is framed to the same shape, 4:5, so all events line up; Reframe changes what’s in the frame.'
+                      : 'Every event needs a cover photo — a poster or a picture of it. It leads the event’s card on the calendar and the top of its page. You can save a draft without one; it can’t be sent for review until it has one.'}
+                  </p>
+                )}
           </Step>
+
+          {framing && (
+            <PhotoFramer
+              key={`${framing.at}:${framing.items.length}`}
+              source={framing.items[framing.at].source}
+              step={framing.at + 1}
+              of={framing.items.length}
+              onUse={useFramed}
+              onSkip={nextFrame}
+              onCancel={() => setFraming(null)}
+            />
+          )}
 
           <Step title="Video" note="Optional">
             <Group label="Add a video" id="sn-e-video-l">
@@ -1460,9 +1673,18 @@ function Editor({ userId, hostName, place = '' }) {
           </div>
           {errorCount > 0 ? (
             <p className="sn-side-warn">{errorCount === 1 ? 'One field needs a look' : `${errorCount} fields need a look`} before this can be saved.</p>
-          ) : !isPublished && !following && missing.length > 0 ? (
-            <p className="sn-side-todo">Add {missing.join(' and ')} to publish.</p>
+          ) : missing.length > 0 ? (
+            <p className="sn-side-todo">
+              {isPublished || inReview ? `Add ${listWords(missing)} to save your changes.` : `Add ${listWords(missing)} before sending it for review.`}
+            </p>
           ) : null}
+          {soon && errorCount === 0 && (
+            <p className="sn-side-soon">
+              {weekly
+                ? `The first date is ${soon}. Send them now so the Conscious team has time to approve them.`
+                : `It starts ${soon}. Send it now so the Conscious team has time to approve it.`}
+            </p>
+          )}
           {failure && <p className="sn-failure" id="sn-e-failure" role="alert">{failure}</p>}
           {/* On a phone this row is pinned to the bottom of the screen (sanctuary.css). */}
           <div className="sn-editor-acts">
@@ -1621,7 +1843,7 @@ const HostPage = () => {
         <JoinSteps at={2} />
         <h1 className="display sn-gate-h">Introduce yourself</h1>
         <p className="lede">
-          A note to our team: who you are, and what you’d like to hold. Only we read it — your profile, the page
+          A note to the Conscious team: who you are, and what you’d like to hold. Only the Conscious team reads it — your profile, the page
           people see, comes after we’ve said yes.
         </p>
         <IntroForm

@@ -222,7 +222,7 @@ function Organise() {
           <h2 id="host-h" className="home-host-h">Teach, make or gather people? Organise it with us.</h2>
           <p className="home-host-line">
             A class, a workshop or an evening — in the Sanctuary, or at your own space around Auroville.
-            Our team looks at each event before it goes live.
+            The Conscious team looks at each event before it goes live.
           </p>
         </div>
         <div className="home-host-acts">

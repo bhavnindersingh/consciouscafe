@@ -311,7 +311,7 @@ export default function OrganiserPageEditor({ host, onSaved }) {
         </section>
 
         <section className="sn-step">
-          <h2 className="sn-step-h">For our team <span className="sn-step-note">Never shown</span></h2>
+          <h2 className="sn-step-h">For the Conscious team <span className="sn-step-note">Never shown</span></h2>
           <Field label="Phone (optional)" error={errors.phone} hint="In case we need to reach you about an event." htmlFor="sn-p-phone">
             <input id="sn-p-phone" onBlur={blur('phone')} type="tel" value={form.phone} onChange={set('phone')} maxLength={LIMITS.hostPhoneMax} autoComplete="tel" />
           </Field>

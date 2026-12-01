@@ -2,9 +2,9 @@ import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { HelmetProvider } from 'react-helmet-async';
-import GatheringPage from './GatheringPage';
+import GatheringPage, { googleReturn } from './GatheringPage';
 import { getGathering, listSeriesDates, reservePlaces } from '../../services/sanctuaryService';
-import { formatWhen, formatWhenLong } from '../../utils/sanctuary';
+import { formatWhen, whenParts } from '../../utils/sanctuary';
 import { useAuth } from '../../context/AuthContext';
 import { useLocation } from 'react-router-dom';
 
@@ -41,30 +41,33 @@ const later = (n, extra = {}) => ({ ...base, id: `${ID.slice(0, -1)}${n}`, start
 let root; let el;
 beforeEach(() => {
   el = document.createElement('div'); document.body.appendChild(el);
+  sessionStorage.clear();
   getGathering.mockReset(); listSeriesDates.mockReset(); reservePlaces.mockReset();
   listSeriesDates.mockResolvedValue([]);
   useAuth.mockImplementation(() => ({ user: null, loading: false }));
 });
 afterEach(() => { act(() => root.unmount()); el.remove(); });
 
+const page = () => (
+  <HelmetProvider>
+    <MemoryRouter initialEntries={[`/sanctuary/${ID}`]}>
+      <Routes>
+        <Route path="/sanctuary/:id" element={<GatheringPage />} />
+        <Route path="/sanctuary/hosts/:hostId" element={<StateProbe />} />
+      </Routes>
+    </MemoryRouter>
+  </HelmetProvider>
+);
 async function open(row, series) {
   getGathering.mockResolvedValue(row);
   if (series) listSeriesDates.mockResolvedValue(series);
   root = createRoot(el);
-  await act(async () => {
-    root.render(
-      <HelmetProvider>
-        <MemoryRouter initialEntries={[`/sanctuary/${ID}`]}>
-          <Routes>
-            <Route path="/sanctuary/:id" element={<GatheringPage />} />
-            <Route path="/sanctuary/hosts/:hostId" element={<StateProbe />} />
-          </Routes>
-        </MemoryRouter>
-      </HelmetProvider>,
-    );
-  });
+  await act(async () => { root.render(page()); });
   await act(async () => {}); // the series dates load after the event itself
 }
+// a fresh tree, so the page reads useAuth() again
+const rerender = () => act(async () => { root.render(page()); });
+const NBSP = String.fromCharCode(160);
 const $ = (s) => el.querySelector(s);
 const $$ = (s) => [...el.querySelectorAll(s)];
 const text = (s) => $(s)?.textContent.trim();
@@ -75,17 +78,34 @@ function type(input, value) {
   input.dispatchEvent(new Event(input.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
 }
 const submit = () => act(async () => { $('form.sn-form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
+const startBtn = () => $$('.sn-panel button').find((b) => b.textContent === 'Reserve a place');
+const start = () => act(async () => { startBtn().click(); });
 
-test('a weekly class: what, when and where up top; the panel names the date; other dates are just dates', async () => {
+test('a weekly class: what, when, where and who at a glance; the panel names the date; other dates are just dates', async () => {
   const row = { ...base, series_id: 's1' };
   await open(row, [row, later(1, { series_id: 's1' }), later(2, { series_id: 's1', seats_left: 0 })]);
 
   expect(text('h1')).toBe('Morning Hatha');
-  expect(text('.sn-row-tags')).toContain('Every');
-  expect(text('.sn-detail-when')).toBe(formatWhenLong(row.starts_at, row.ends_at));
-  expect(text('.sn-detail-where')).toBe('Conscious Sanctuary, Auroville Road');
+  expect(text('.sn-row-tags')).toBe('Class');
+  // at a glance: a label for each fact, the fact, then its detail
+  expect($$('.sn-glance dt').map((d) => d.textContent)).toEqual(['When', 'Repeats', 'Where', 'Organiser', 'Price', 'Places']);
+  const w = whenParts(row.starts_at, row.ends_at);
+  expect(text('.sn-detail-when .sn-glance-main')).toBe(w.day);
+  expect(text('.sn-detail-when .sn-glance-sub')).toBe(w.time);
+  expect(w.time).toContain('1 h 15 min'); // how long it runs
+  expect(text('.sn-detail-repeat .sn-glance-main')).toMatch(/^Every [A-Z][a-z]+day/);
+  const others = $('.sn-detail-repeat a');
+  expect(others.textContent).toBe('2 other dates');
+  expect(others.getAttribute('href')).toBe('#sn-more');
+  expect(text('.sn-detail-where .sn-glance-main')).toBe('Conscious Sanctuary');
+  expect(text('.sn-detail-where .sn-glance-sub')).toBe('Auroville Road');
   expect($('.sn-detail-where a')).toBeNull(); // the Sanctuary needs no map link
-  expect(text('.sn-detail-sum')).toContain('₹500, paid at the venue');
+  // price and places (shown on one column, where the panel is far down)
+  expect(text('.sn-detail-price')).toBe('₹500per person, paid at the venue');
+  expect(text('.sn-glance-state')).toBe('13 places left');
+  // the organiser's words, under their own heading
+  expect(text('#sn-about-h')).toBe('About this class');
+  expect($$('.sn-detail-about .sn-prose p').map((p) => p.textContent)).toEqual(['A slow morning practice.', 'Mats are here to borrow.']);
 
   // the panel: the date being booked, the price once, a dot per place
   expect(text('.sn-panel-when')).toBe(formatWhen(row.starts_at, row.ends_at));
@@ -106,17 +126,61 @@ test('a weekly class: what, when and where up top; the panel names the date; oth
   expect(dates[1].textContent).toContain('Full');
   expect(dates[1].textContent).toContain('See details');
 
-  // the organiser: one link to their page
-  const by = $('a.sn-byline');
+  // the organiser: one link to their page, in the facts
+  const by = $('.sn-glance a.sn-byline');
   expect(by.getAttribute('href')).toBe(`/sanctuary/hosts/${HOST}`);
   expect(by.textContent).toContain('Linda');
   expect(by.textContent).toContain('Visit organiser profile');
   expect($$(`a[href="/sanctuary/hosts/${HOST}"]`)).toHaveLength(1);
 });
 
+test('a weekly class has its Repeats row from the first paint, before its dates arrive — nothing below it moves', async () => {
+  listSeriesDates.mockReturnValue(new Promise(() => {})); // still on its way
+  await open({ ...base, series_id: 's1' });
+  expect($$('.sn-glance dt').map((d) => d.textContent)).toContain('Repeats');
+  expect(text('.sn-detail-repeat .sn-glance-main')).toMatch(/^Every [A-Z][a-z]+day$/);
+  expect($('.sn-detail-repeat .sn-glance-sub').textContent).toBe(NBSP); // its line held open
+});
+
+test('the last date of a weekly class says so', async () => {
+  const row = { ...base, series_id: 's1' };
+  await open(row, [row]);
+  expect(text('.sn-detail-repeat .sn-glance-sub')).toBe('The last date');
+  expect($('#sn-more')).toBeNull();
+});
+
+test('nothing is asked until they choose to reserve; then the form, starting at its heading', async () => {
+  await open(base);
+  expect($('form.sn-form')).toBeNull();
+  expect(startBtn().className).toContain('forest');
+  expect(text('.sn-panel-start .sn-fine')).toBe('We’ll ask for your name and phone number. No account needed.');
+  expect($('.sn-panel.is-open')).toBeNull();
+
+  Element.prototype.scrollIntoView.mockClear();
+  await start();
+  expect(startBtn()).toBeUndefined();
+  expect($('form.sn-form')).not.toBeNull();
+  expect($('.sn-panel.is-open')).not.toBeNull();
+  expect(document.activeElement).toBe($('#sn-rsvp-h')); // the heading, so a phone's keyboard doesn't cover Google
+  expect(text('#sn-rsvp-h')).toBe('Your details');
+});
+
+test('the phone’s Reserve bar opens the form and takes them to it', async () => {
+  await open(base);
+  Element.prototype.scrollIntoView.mockClear();
+  // on one column the panel is a long way down the page
+  const rect = jest.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ top: 2400, bottom: 2900, left: 0, right: 390, width: 390, height: 500 });
+  await act(async () => { $('.sn-reserve-bar button').click(); });
+  rect.mockRestore();
+  expect($('form.sn-form')).not.toBeNull();
+  expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
+  expect(document.activeElement).toBe($('#sn-rsvp-h'));
+});
+
 test('reserving: errors on submit say what is missing, then the booking goes through', async () => {
   await open(base);
   expect($('.sn-panel-note')).toBeNull(); // a one-off has no other dates to point at
+  await start();
 
   await submit();
   expect(reservePlaces).not.toHaveBeenCalled();
@@ -135,10 +199,23 @@ test('reserving: errors on submit say what is missing, then the booking goes thr
   expect($('.sn-done a.btn').getAttribute('href')).toContain('calendar.google.com');
   expect($('form.sn-form')).toBeNull();
   expect($$('.sn-pulli i.is-open')).toHaveLength(11); // what the RPC said is left
+  expect(text('.sn-done')).not.toContain('Your account'); // signed out: nothing to find it under
+});
+
+test('an email, signed out: it says what goes there, and afterwards how to find the booking again', async () => {
+  await open(base);
+  await start();
+  expect(text('label[for="sn-r-email"] .sn-hint')).toBe('We’ll send your confirmation and a reminder here. Sign in with this email any time to see the booking under Your account.');
+  act(() => { type($('#sn-r-name'), 'Asha Rao'); type($('#sn-r-phone'), '9876543210'); type($('#sn-r-email'), 'asha@example.com'); });
+  reservePlaces.mockResolvedValue({ seats_left: 12 });
+  await submit();
+  expect(reservePlaces).toHaveBeenCalledWith(expect.objectContaining({ email: 'asha@example.com' }));
+  expect(text('.sn-done-mail')).toBe('We’ll email the details to asha@example.com. To see it under Your account, sign in with that email.');
 });
 
 test('a refused booking shows the reason and keeps the form', async () => {
   await open(base);
+  await start();
   act(() => { type($('#sn-r-name'), 'Asha'); type($('#sn-r-phone'), '9876543210'); });
   reservePlaces.mockRejectedValue(new Error('already_booked'));
   await submit();
@@ -150,11 +227,13 @@ test.each([
   ['full', { seats_left: 0 }, 'Every place is taken.', 'Full', 'WhatsApp us'],
   ['cancelled', { status: 'cancelled' }, 'This event has been cancelled.', 'Cancelled', 'See what’s on'],
   ['past', { starts_at: iso(Date.now() - 2 * DAY), ends_at: iso(Date.now() - 2 * DAY + 3600e3) }, 'This one has passed.', 'This has passed', 'See what’s on'],
-])('%s: no form, says so in the panel and under the title', async (_, change, heading, word, button) => {
+])('%s: no form and no Reserve, says so in the panel and in the facts', async (_, change, heading, word, button) => {
   await open({ ...base, ...change });
   expect($('form.sn-form')).toBeNull();
+  expect(startBtn()).toBeUndefined();
+  expect($('.sn-reserve-bar')).toBeNull();
   expect(text('.sn-closed .sn-done-h')).toBe(heading);
-  expect(text('.sn-detail-sum .sn-seats')).toBe(word);
+  expect(text('.sn-glance-state')).toBe(word);
   expect(text('.sn-closed .btn')).toBe(button);
   if (_ === 'full') expect($$('.sn-pulli i.is-open')).toHaveLength(0); // every dot taken
   else expect($('.sn-pulli')).toBeNull();
@@ -162,7 +241,9 @@ test.each([
 
 test('an outside event: the place links to a map, it says Linda’s curation, and a big room gets words, not dots', async () => {
   await open({ ...base, at_sanctuary: false, location: 'The Courtyard Cinema, Auroville', capacity: 60, seats_left: 60, price_inr: null });
+  expect(text('.sn-detail-where .sn-glance-main')).toBe('The Courtyard Cinema, Auroville');
   const map = $('.sn-detail-where a');
+  expect(map.textContent).toContain('Open in Google Maps');
   expect(map.getAttribute('href')).toContain('google.com/maps');
   expect(map.getAttribute('target')).toBe('_blank');
   expect(map.textContent).toContain('(opens a map)');
@@ -170,6 +251,7 @@ test('an outside event: the place links to a map, it says Linda’s curation, an
   expect($('.sn-pulli')).toBeNull();
   expect(text('.sn-panel-places .sn-seats')).toBe('60 places left');
   expect(text('.sn-panel-price')).toBe('Free');
+  expect(text('.sn-detail-price')).toBe('Free');
 });
 
 test('an organiser without a page is named, not linked; no limit means open to all', async () => {
@@ -220,11 +302,98 @@ test('signed in: the account’s name, and its email fixed — so the place show
     user: { id: 'u1', email: 'asha@example.com', user_metadata: { full_name: 'Asha Rao' } }, loading: false, signOut: jest.fn(),
   }));
   await open(base);
+  await start();
+  expect($('.sn-google')).toBeNull(); // already signed in: no Google shortcut
   expect($('#sn-r-email')).toBeNull();
   expect(text('.acct-email-value')).toBe('asha@example.com');
   expect($('#sn-r-name').value).toBe('Asha Rao');
+  expect(text('.acct-email-note')).toContain('You’re signed in, so this shows under Your account.');
   act(() => { type($('#sn-r-phone'), '98765 43210'); });
   reservePlaces.mockResolvedValue({ seats_left: 12 });
   await submit();
   expect(reservePlaces).toHaveBeenCalledWith({ offeringId: ID, name: 'Asha Rao', phone: '+919876543210', email: 'asha@example.com', seats: 1 });
+  expect($('.sn-done a[href="/account"]')).not.toBeNull(); // and where to find it again
+  expect(text('.sn-done-mail')).toBe('We’ll email the details to asha@example.com, and it’s under Your account.');
+});
+
+// ── Google, to fill the form ─────────────────────────────────────────────────
+
+test('signed out: an optional Google shortcut over the fields; it comes back to this event', async () => {
+  const signInWithGoogle = jest.fn(() => new Promise(() => {})); // the browser leaves for Google
+  useAuth.mockImplementation(() => ({ user: null, loading: false, signInWithGoogle }));
+  await open(base);
+  await start();
+  const google = $('.sn-rsvp .sn-google');
+  expect(google.textContent).toBe('Sign in with Google');
+  expect(google.className).not.toContain('forest'); // the form's one primary button is Reserve my place
+  expect(google.getAttribute('type')).toBe('button');
+  expect(text('.sn-rsvp-google .sn-hint')).toBe('Fills in your name and email, and keeps this booking under Your account.');
+  expect($('#sn-r-email')).not.toBeNull(); // the typed way is all still there
+
+  await act(async () => { google.click(); });
+  expect(signInWithGoogle).toHaveBeenCalledWith(`/sanctuary/${ID}`);
+  expect(googleReturn.is(ID)).toBe(true);
+  expect(google.textContent).toBe('Opening Google…');
+  expect(reservePlaces).not.toHaveBeenCalled();
+});
+
+test('Google out of reach: it says so, and nothing is left to reopen the form later', async () => {
+  const signInWithGoogle = jest.fn(async () => ({ error: { message: 'network' } }));
+  useAuth.mockImplementation(() => ({ user: null, loading: false, signInWithGoogle }));
+  await open(base);
+  await start();
+  await act(async () => { $('.sn-google').click(); });
+  expect(text('.sn-rsvp-google .sn-failure')).toBe('We couldn’t reach Google just now. Please try again.');
+  expect(googleReturn.is(ID)).toBe(false);
+});
+
+test('back from Google: the form is open again, filled from the account, and the phone is next', async () => {
+  googleReturn.mark(ID);
+  // the session is still being made when the page loads: nothing about signing in is drawn yet
+  useAuth.mockImplementation(() => ({ user: null, loading: true }));
+  await open(base);
+  expect($('form.sn-form')).not.toBeNull();
+  expect($('.sn-google')).toBeNull();
+  expect($('#sn-r-email')).toBeNull();
+  expect(document.activeElement).not.toBe($('#sn-r-name'));
+  expect(googleReturn.is(ID)).toBe(false); // used once
+
+  useAuth.mockImplementation(() => ({
+    user: { id: 'u1', email: 'asha@example.com', user_metadata: { full_name: 'Asha Rao' } }, loading: false, signOut: jest.fn(),
+  }));
+  await rerender();
+  expect($('#sn-r-name').value).toBe('Asha Rao');
+  expect(text('.acct-email-value')).toBe('asha@example.com');
+  expect(document.activeElement).toBe($('#sn-r-phone'));
+});
+
+test.each([
+  ['another event', () => googleReturn.mark('another-id')],
+  ['an old one', () => sessionStorage.setItem('sn-reserve-google', JSON.stringify({ id: ID, at: Date.now() - 60 * 60e3 }))],
+])('a sign-in note for %s doesn’t open the form', async (_, leave) => {
+  leave();
+  await open(base);
+  expect($('form.sn-form')).toBeNull();
+  expect(startBtn()).not.toBeUndefined();
+});
+
+// ── photos ──────────────────────────────────────────────────────────────────
+
+test('one photo is shown as itself; several become a carousel, the cover first', async () => {
+  await open({ ...base, image_path: `${HOST}/1.jpg` });
+  expect($$('.sn-detail-img img').map((i) => i.getAttribute('src'))).toEqual([`https://img.test/${HOST}/1.jpg`]);
+  expect($('.evc-photos')).toBeNull();
+  act(() => root.unmount());
+
+  await open({ ...base, image_path: `${HOST}/1.jpg`, gallery_paths: [`${HOST}/2.jpg`, `${HOST}/3.jpg`] });
+  expect($('.sn-detail-img .evc-photos.is-page')).not.toBeNull();
+  expect($$('.evc-slide')).toHaveLength(3);
+  expect($('.evc-slide img').getAttribute('src')).toBe(`https://img.test/${HOST}/1.jpg`);
+  expect($('.evc-slide img').getAttribute('loading')).toBe('eager');
+  expect($$('.evc-arrow')).toHaveLength(2);
+});
+
+test('no photo: no picture and no empty frame', async () => {
+  await open(base);
+  expect($('.sn-detail-img')).toBeNull();
 });

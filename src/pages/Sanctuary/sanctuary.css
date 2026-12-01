@@ -71,34 +71,30 @@
 /* ── Linda's curation: picks at other places around Auroville, each card a
    link out (Curation.js). A grid of cards; on a phone one row that scrolls
    sideways, the next card peeking so it reads as more. ── */
-.sn-view .section.sn-cur { max-width: 1500px; margin: 0 auto; padding-top: clamp(48px, 9vh, 96px); padding-bottom: 0; scroll-margin-top: 40px; }
+/* room under the cards too: the organisers' band follows straight on, and a
+   card's shadow must not sit on its edge */
+.sn-view .section.sn-cur { max-width: 1500px; margin: 0 auto; padding-top: clamp(48px, 9vh, 96px); padding-bottom: clamp(48px, 9vh, 96px); scroll-margin-top: 40px; }
 .sn-cur-head { display: grid; gap: 12px; max-width: 760px; margin-bottom: clamp(24px, 4vh, 36px); }
 .sn-cur-h { font-family: var(--display); font-weight: 400; font-size: clamp(34px, 4.4vw, 64px); line-height: 1.1; margin: 0; color: var(--ink); }
 .sn-cur-h em { font-style: italic; }
 .sn-cur-lede { font-family: var(--serif); font-size: var(--fs-read); line-height: 1.5; color: var(--ink-soft); margin: 0; }
-.sn-cur-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-.sn-cur-list > li { display: flex; min-width: 0; }
-.sn-cur-list:not(.is-open) > li:nth-child(n+7) { display: none; }
-.sn-cur-card {
-  flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; padding: 20px 20px 20px;
-  border: 1px solid var(--line); background: #fffdf8; color: var(--ink); text-decoration: none;
-  
+/* The card grid (`.sn-cards`): the curation's and the calendar list's (the
+   month groups, further down), so their columns line up down the page. Three
+   across; two at ≤1080px (three there are under 300px wide: the price line
+   breaks and a long title runs to five lines), one at ≤600px. The cards are
+   EventCard's (eventCard.css), and `.evc-aligned` there lines a row up part
+   for part. */
+.sn-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(16px, 1.8vw, 28px); }
+@media (max-width: 1080px) {
+  .sn-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-.sn-cur-top { display: flex; gap: 16px; align-items: flex-start; min-width: 0; }
-.sn-cur-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.sn-cur-title { font-family: var(--display); font-size: var(--fs-title); line-height: 1.12; overflow-wrap: anywhere; text-wrap: balance; }
-.sn-cur-meta { font-family: var(--ui); font-size: 14px; line-height: 1.5; color: var(--ink-mute); overflow-wrap: anywhere; }
-.sn-cur-place { display: flex; gap: 6px; align-items: baseline; font-family: var(--ui); font-size: 14px; line-height: 1.5; color: var(--ink-soft); overflow-wrap: anywhere; }
-.sn-cur-place svg { flex: none; position: relative; top: 1px; }
-.sn-cur-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; padding-top: 12px; border-top: 1px solid var(--line-soft); font-family: var(--ui); font-size: 14px; color: var(--ink-soft); }
-.sn-cur-host { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
-.sn-cur-avatar { flex: none; width: 28px; height: 28px; border-radius: 50%; overflow: hidden; display: inline-grid; place-items: center; background: var(--paper-2); border: 1px solid var(--line-soft); font-size: 12px; color: var(--ink-mute); }
-.sn-cur-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.sn-cur-price { color: var(--ink-mute); font-variant-numeric: tabular-nums; }
-.sn-cur-go { margin-top: auto; padding-top: 4px; display: inline-flex; align-items: center; gap: 8px; font-family: var(--ui); font-size: 14px; letter-spacing: 0; color: var(--forest); }
+.sn-cards > li { display: flex; min-width: 0; }
+/* (where subgrid is missing) each card fills its cell so a row's lower edges line up… */
+.sn-cards > li > .evc { flex: 1; }
+/* …but one with no photo stays its own height rather than stretch an empty middle */
+.sn-cards > li > .evc:not(.has-photo) { align-self: flex-start; }
+.sn-cur-list:not(.is-open) > li:nth-child(n+7) { display: none; }
 .sn-cur-more { margin-top: 16px; }
-.sn-cur-card.has-img { padding-top: 0; }
-.sn-cur-img { display: block; width: calc(100% + 40px); max-width: none; margin: 0 -20px 4px; aspect-ratio: 16 / 9; object-fit: cover; background: var(--paper-2); }
 .sn-cur-list-more { margin-top: clamp(16px, 3vh, 24px); }
 
 /* one pick's page (PickPage.js): the gathering page's layout, with Linda's note
@@ -149,7 +145,6 @@
   padding: clamp(20px, 3vh, 28px) 0; border-bottom: 1px solid var(--line-soft); color: var(--ink); text-decoration: none;
   
 }
-.sn-row.has-img { grid-template-columns: 76px minmax(0, 1fr) 176px auto; }
 .sn-row-main { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .sn-row-tags { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
 .sn-repeat { font-family: var(--ui); font-size: var(--fs-sm); color: var(--ink-soft); }
@@ -157,11 +152,9 @@
 .sn-facts dd a { color: inherit; text-underline-offset: 3px; }
 .sn-row-title { font-family: var(--display); font-size: var(--fs-title); line-height: 1.1; text-wrap: balance; }
 .sn-row-meta { font-family: var(--ui); font-size: var(--fs-sm); color: var(--ink-mute); line-height: 1.5; }
-/* The whole photo inside a 176 × 144 box, in its own shape — never cropped. Set
-   against the price, so a poster and a landscape photo end on the same line down
-   the list; 144 is about a landscape photo's height, so a poster doesn't make
-   its row twice as tall as the next. */
-.sn-row-img { display: block; width: auto; height: auto; max-width: 176px; max-height: 144px; justify-self: end; align-self: center; }
+/* A compact row's picture (an organiser's "Coming up", the calendar pop-up):
+   small, in the events' one shape, 4:5, filled — like every event photo. */
+.sn-row-img { display: block; width: 96px; height: auto; aspect-ratio: 4 / 5; object-fit: cover; justify-self: end; align-self: center; }
 .sn-row-side { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; text-align: right; min-width: 120px; }
 .sn-price { font-family: var(--display); font-size: var(--fs-read); }
 .sn-seats { font-family: var(--ui); font-size: var(--fs-sm); color: var(--sage); letter-spacing: 0; }
@@ -174,6 +167,13 @@
 }
 .sn-row.compact { grid-template-columns: 58px minmax(0, 1fr) auto; padding: 16px 0; }
 .sn-row.compact .sn-row-title { font-size: var(--fs-read); }
+
+/* The calendar's list (SanctuaryPage, one .sn-month per month) is cards
+   (EventCard.js, eventCard.css — the home page and Linda's curation draw the
+   same card), in the curation's grid (`.sn-cards`, above), so the two
+   sections' columns line up down the page. The month is a heading across its
+   cards. */
+.sn-month.is-cards .sn-month-h { margin-bottom: clamp(20px, 3vh, 28px); }
 
 /* the date tile */
 .sn-tile { width: 76px; border: 1px solid var(--ink); display: flex; flex-direction: column; align-items: center; padding: 8px 0 12px; background: var(--paper); flex: none; }
@@ -208,10 +208,11 @@
 .sn-org-again:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 
 /* ── one gathering ──
-   Grid areas: back link, head, photo, video, words and more dates run down
-   column one; the reserve panel spans column two and sticks. On one column the
-   source order is the reading order — what it is, then the form — and the
-   Reserve bar (.sn-reserve-bar) stays pinned until the form is on screen. */
+   Grid areas: back link; head (what, and at a glance when, where and who);
+   about; photos; video; other dates run down column one. The reserve panel
+   spans column two and sticks. On one column the source order is the reading
+   order — the event, then the form — and the Reserve bar (.sn-reserve-bar)
+   stays pinned until the panel is on screen. */
 .sn-detail {
   max-width: 1500px; margin: 0 auto; padding: clamp(104px, 16vh, 172px) var(--gutter) clamp(72px, 12vh, 140px);
   display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(320px, 1fr); grid-template-rows: auto auto auto auto auto 1fr;
@@ -219,38 +220,51 @@
 }
 .sn-detail > .sn-detail-back { grid-column: 1; grid-row: 1; }
 .sn-detail > .sn-detail-head { grid-column: 1; grid-row: 2; }
-.sn-detail > .sn-detail-img { grid-column: 1; grid-row: 3; }
-.sn-detail > .sn-detail-video { grid-column: 1; grid-row: 4; min-width: 0; }
-.sn-detail > .sn-detail-body { grid-column: 1; grid-row: 5; min-width: 0; }
+.sn-detail > .sn-detail-about { grid-column: 1; grid-row: 3; min-width: 0; }
+.sn-detail > .sn-detail-img { grid-column: 1; grid-row: 4; }
+.sn-detail > .sn-detail-video { grid-column: 1; grid-row: 5; min-width: 0; }
 .sn-detail > .sn-more { grid-column: 1; grid-row: 6; min-width: 0; }
 .sn-detail > .sn-panel { grid-column: 2; grid-row: 1 / 7; align-self: start; }
-/* the price and places under the title — only on one column, where the panel is a long way down */
-.sn-detail-sum { display: none; }
 .sn-detail-video { margin-top: clamp(20px, 3vh, 32px); }
 .sn-back { font-family: var(--ui); font-size: var(--fs-sm); color: var(--ink-mute); text-decoration: none; display: inline-flex; align-items: center; min-height: 44px; margin-bottom: 16px; }
-/* What it is, when and where, before anything else. The title is the page's one
-   big thing; the when and where read as a sentence under it, in the serif. */
+/* What it is, then the facts it's decided on, before anything is asked. The
+   title is the page's one big thing. */
 .sn-detail-head { min-width: 0; }
 .sn-detail-head .sn-row-tags { margin: 0; }
-.sn-detail-title { font-size: var(--fs-display); margin: 12px 0 0; overflow-wrap: anywhere; }
-.sn-detail-when, .sn-detail-where { font-family: var(--serif); font-size: var(--fs-read); line-height: 1.4; margin: 0; }
-.sn-detail-when { color: var(--ink); margin-top: 20px; }
-.sn-detail-where { color: var(--ink-soft); margin-top: 2px; }
-.sn-detail-where a { color: inherit; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 5px; }
+.sn-detail-title { font-size: var(--fs-display); margin: 12px 0 0; overflow-wrap: anywhere; text-wrap: balance; }
+
+/* At a glance: a label column in the operating face, the fact in the serif,
+   and its detail (the time and how long, the map) under it. Price and places
+   join on one column only (.is-narrow), where the panel is a long way down. */
+.sn-facts.sn-glance { margin: clamp(24px, 4vh, 40px) 0 0; max-width: 640px; border-top: 1px solid var(--line); }
+.sn-facts.sn-glance > div { grid-template-columns: 104px minmax(0, 1fr); gap: 16px; padding: 16px 0; align-items: baseline; }
+.sn-facts.sn-glance > div.is-host { align-items: center; padding: 12px 0; }
+.sn-facts.sn-glance > div.is-narrow { display: none; }
+.sn-facts.sn-glance dt { padding-top: 0; }
+.sn-glance-main { display: block; font-family: var(--serif); font-size: var(--fs-read); line-height: 1.3; color: var(--ink); overflow-wrap: anywhere; }
+.sn-glance-sub { display: block; font-family: var(--ui); font-size: var(--fs-ui); line-height: 1.5; color: var(--ink-soft); margin-top: 4px; }
+.sn-glance .sn-glance-sub a { color: var(--forest); text-decoration: underline; text-underline-offset: 4px; display: inline-block; padding: 6px 0; margin: -6px 0; }
+
+/* About: the organiser's words, under a heading like the page's other sections */
+.sn-detail-about { margin-top: clamp(40px, 6vh, 64px); }
+.sn-about-h { font-family: var(--display); font-weight: 400; font-size: var(--fs-title); line-height: 1.15; color: var(--ink); margin: 0; padding-bottom: 12px; border-bottom: 1px solid var(--ink); max-width: 640px; }
+.sn-detail-about .sn-prose { margin-top: 20px; }
+.sn-detail-about .sn-prose p:last-child { margin-bottom: 0; }
+
 .sn-detail-img { margin-top: clamp(32px, 5vh, 56px); }
-/* The whole photo, in its own shape — scaled down, never cropped. */
-.sn-detail-img img { display: block; width: auto; height: auto; max-width: 100%; max-height: 80vh; }
+/* The events' one shape, 4:5, filled (eventCard.css says why); no wider than a
+   card is tall enough to read, so a portrait doesn't run off the screen. */
+.sn-detail-img { width: min(100%, 520px); }
+.sn-detail-img img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: cover; background: var(--paper-2); }
 .sn-prose { margin-top: clamp(32px, 5vh, 48px); max-width: 68ch; }
 .sn-prose p { font-family: var(--serif); font-size: var(--fs-read); line-height: 1.6; color: var(--ink-soft); margin-bottom: 1em; white-space: pre-line; }
 
-/* the organiser: one link to their page — photo, name, and a line that says where it goes */
-.sn-hostline { margin-top: clamp(32px, 5vh, 48px); padding-top: 24px; border-top: 1px solid var(--line); }
-.sn-byline { display: inline-flex; align-items: center; gap: 16px; min-height: 44px; color: var(--ink); text-decoration: none; }
+/* the organiser, in the facts: one link to their page — photo, name, and a line that says where it goes */
+.sn-byline { display: inline-flex; align-items: center; gap: 12px; min-height: 44px; color: var(--ink); text-decoration: none; }
 .sn-byline.is-link:focus-visible { outline: 2px solid var(--forest); outline-offset: 4px; }
-.sn-hostline-avatar { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; flex: none; }
+.sn-hostline-avatar { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; flex: none; }
 .sn-byline-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.sn-byline-by { font-family: var(--ui); font-size: var(--fs-sm); color: var(--ink-mute); }
-.sn-hostname { font-family: var(--display); font-size: var(--fs-title); line-height: 1.15; overflow-wrap: anywhere; }
+.sn-hostname { font-family: var(--serif); font-size: var(--fs-read); line-height: 1.3; overflow-wrap: anywhere; }
 .sn-byline.is-link .sn-hostname { text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 5px; }
 .sn-hostline-go { font-family: var(--ui); font-size: var(--fs-sm); color: var(--forest); text-decoration: underline; text-underline-offset: 4px; }
 /* the organiser on their own event: what it is to them, and where to manage it */
@@ -285,9 +299,26 @@
 .sn-panel-jump { color: var(--forest); text-underline-offset: 4px; white-space: nowrap; }
 .sn-panel-act { margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--line-soft); }
 .sn-panel .sn-share { margin: 16px 0 -12px; }
-/* A panel taller than the window would stick with its button out of reach, so
-   on a short screen (most laptops) it scrolls with the page instead. */
-@media (min-width: 861px) and (max-height: 1000px) { .sn-panel { position: static; } }
+/* Before the form: one button, and a line that says what it will ask */
+.sn-panel-start { display: flex; flex-direction: column; gap: 12px; }
+.sn-panel-start .sn-submit { width: 100%; margin-top: 0; }
+.sn-panel-start .sn-fine { margin: 0; }
+/* The form: its heading (focus lands here, so a phone's keyboard doesn't hide
+   the Google button), the optional Google shortcut, then the fields */
+.sn-rsvp { max-width: none; }
+.sn-rsvp-h { font-family: var(--ui); font-size: var(--fs-ui); font-weight: 500; line-height: 1.5; color: var(--ink); margin: 0 0 -4px; scroll-margin-top: 96px; }
+/* focus lands on it only to start the form there; it isn't a control, so no ring */
+.sn-view .sn-rsvp-h:focus-visible { outline: none; }
+.sn-rsvp-google { display: flex; flex-direction: column; gap: 8px; }
+.sn-rsvp-google .sn-google { width: 100%; justify-content: center; }
+.sn-rsvp-google .sn-failure { margin: 0; }
+.sn-rsvp .sn-or { max-width: none; margin: 12px 0 0; }
+.sn-rsvp .sn-submit { width: 100%; }
+/* A panel taller than the window would stick with its button out of reach.
+   Shut, it's short and sticks; open — the whole form — it scrolls with the page
+   on any screen it wouldn't fit (most laptops). Very short windows, always. */
+@media (min-width: 861px) and (max-height: 1199px) { .sn-panel.is-open { position: static; } }
+@media (min-width: 861px) and (max-height: 640px) { .sn-panel { position: static; } }
 /* Where the dates' column is narrow (a phone, or two columns on a small laptop)
    the time goes under the date and the places over Reserve. */
 @media (max-width: 600px), (min-width: 861px) and (max-width: 1100px) {
@@ -484,6 +515,16 @@
 /* the rarer actions: inline where there's room, folded into "More" on a phone */
 .sn-acts-wide { display: contents; }
 .sn-acts-more { display: none; }
+/* how "More" looks wherever it shows (a row on a phone; a card at any width) */
+.sn-acts-more > summary { list-style: none; }
+.sn-acts-more > summary::-webkit-details-marker { display: none; }
+.sn-acts-more > summary::after { content: ''; width: 6px; height: 6px; margin: -3px 2px 0 8px; border-right: 1px solid currentColor; border-bottom: 1px solid currentColor; transform: rotate(45deg); }
+.sn-acts-more[open] > summary { color: var(--ink); }
+.sn-acts-menu {
+  position: absolute; right: 0; top: 100%; z-index: 20; min-width: 210px; padding: 8px 16px;
+  display: flex; flex-direction: column; background: var(--paper); border: 1px solid var(--line); box-shadow: 0 14px 32px rgba(20, 22, 15, .07);
+}
+.sn-acts-menu .sn-act { width: 100%; }
 /*
  * Where an event stands (hostEventState → HostPage's STATE). The word carries it;
  * the colour only helps the eye find it. Text stays ≥ 4.5:1 on paper and on the
@@ -547,6 +588,8 @@
 /* when */
 .sn-when-foot { display: flex; justify-content: space-between; align-items: center; gap: 0 16px; flex-wrap: wrap; margin-top: -8px; }
 .sn-dur { font-family: var(--ui); font-size: 14px; color: var(--ink-mute); line-height: 1.5; }
+/* how long one event can run, said before it's an error */
+.sn-when-limit { margin: -4px 0 0; }
 .sn-repeatbox { display: flex; flex-direction: column; gap: 16px; border-left: 2px solid var(--forest); padding: 4px 0 4px 20px; }
 .sn-repeatbox input[type="date"] { max-width: 260px; }
 .sn-days { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -568,6 +611,29 @@ div.sn-repeat-preview p { margin: 0; }
 .sn-photo { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .sn-photo img { display: block; width: auto; height: auto; max-width: 100%; max-height: 360px; border: 1px solid var(--line-soft); transition: opacity .3s var(--ease); }
 .sn-photo.drag img { opacity: .5; }
+/* an event's photos in the editor: a row of small frames, each whole in its frame, the cover first */
+.sn-photos { display: flex; flex-direction: column; gap: 12px; }
+/* no photo yet: the drop zone asks for the cover, which every event needs */
+.sn-photo-drop.is-cover { border-color: var(--ink-mute); }
+.sn-photos.has-error .sn-photo-drop { border: 1px solid #8a2a1f; }
+.sn-photos-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.sn-photos-item { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.sn-photos-frame { position: relative; aspect-ratio: 4 / 5; background: var(--paper-2); border: 1px solid var(--line-soft); }
+.sn-photos-item.is-cover .sn-photos-frame { border-color: var(--ink); }
+/* out of flow: a tall poster's own height must not stretch the square it sits in */
+.sn-photos-frame img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; transition: opacity .3s var(--ease); }
+/* remove: on the photo's corner, as on the profile's photos */
+.sn-photos-x { position: absolute; top: 4px; right: 4px; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: rgba(15, 17, 13, .6); color: #fff; font-size: 20px; line-height: 1; cursor: pointer; }
+.sn-photos-x::before { content: ''; position: absolute; inset: -4px; }
+.sn-photos-x:focus-visible { outline: 2px solid var(--forest); outline-offset: 2px; }
+.sn-photos.drag .sn-photos-frame img { opacity: .5; }
+.sn-photos-tag { position: absolute; left: 0; top: 0; padding: 2px 8px; background: var(--ink); color: var(--paper); font-family: var(--ui); font-size: var(--fs-sm); }
+.sn-photos-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; min-height: 44px; }
+.sn-photos-acts .sn-act { font-size: var(--fs-sm); }
+.sn-photos-move { min-width: 32px; justify-content: center; }
+.sn-photos-move:disabled { opacity: .35; cursor: default; }
+.sn-photos.drag .sn-photo-drop { border-color: var(--forest); background: var(--paper-2); }
+.sn-photo-drop.is-more { min-height: 96px; }
 .sn-photo-acts { display: flex; gap: 0 20px; }
 .sn-photo-acts label { cursor: pointer; }
 .sn-photo-drop {
@@ -590,19 +656,20 @@ div.sn-repeat-preview p { margin: 0; }
 
 /* the side: preview, what saving does, the buttons */
 .sn-side-h { font-family: var(--display); font-weight: 400; font-size: clamp(22px, 2vw, 26px); line-height: 1.1; color: var(--ink); margin: 0; padding-bottom: 12px; border-bottom: 1px solid var(--ink); }
-.sn-pv { display: grid; grid-template-columns: 62px minmax(0, 1fr); column-gap: 16px; row-gap: 16px; align-items: center; padding: 20px 0; border-bottom: 1px solid var(--line-soft); }
-.sn-pv .sn-tile { width: 62px; }
-.sn-pv .sn-tile-day { font-size: var(--fs-title); }
-.sn-pv .sn-tile.is-empty { border-style: dashed; border-color: var(--line); }
-.sn-pv .sn-tile.is-empty .sn-tile-day { color: var(--ink-mute); }
-.sn-pv .sn-row-title { font-size: var(--fs-title); overflow-wrap: anywhere; }
-.sn-pv .sn-row-title.is-empty { color: var(--ink-mute); font-style: italic; }
-.sn-pv .sn-row-img { grid-column: 1 / -1; justify-self: start; max-width: 100%; max-height: 170px; }
-.sn-pv .sn-row-side { grid-column: 2; flex-direction: row; flex-wrap: wrap; align-items: baseline; justify-content: flex-start; gap: 4px 16px; text-align: left; min-width: 0; width: auto; }
+/* the preview is the card visitors will see (EventCard.js); an empty title reads as a prompt */
+.sn-pv-card { padding: 16px 0 4px; }
+/* the panel also holds the save buttons and sticks on a tall screen: the photo is kept short here so they stay in sight */
+.sn-pv-card .evc-photos { width: min(100%, clamp(150px, 22vh, 230px)); margin-inline: auto; }
+.sn-pv-card .evc-title.is-empty { font-style: italic; }
+.sn-pv-card .evc-tile.is-empty { border-style: dashed; }
+/* under the preview: what its photos do (a carousel), in a line */
+.sn-pv-cap { font-family: var(--ui); font-size: var(--fs-sm); line-height: 1.5; color: var(--ink-mute); margin: 12px 0 0; }
 .sn-side-note { font-family: var(--ui); font-size: 14px; color: var(--ink-mute); line-height: 1.6; margin: 20px 0 16px; }
 .sn-side-todo, .sn-side-warn { font-family: var(--ui); font-size: 14px; line-height: 1.5; margin: 0 0 16px; }
 .sn-side-todo { color: var(--ink-soft); }
 .sn-side-warn { color: #8a2a1f; }
+/* close to its date and not sent yet: a quiet nudge (clay draws the rule, never the text) */
+.sn-side-soon { font-family: var(--ui); font-size: var(--fs-sm); color: var(--ink-soft); line-height: 1.5; margin: 0 0 16px; padding-left: 12px; border-left: 2px solid var(--clay); }
 .sn-editor-side .sn-editor-acts { flex-direction: column; align-items: stretch; gap: 12px; margin-top: 0; }
 .sn-editor-side .sn-editor-acts .btn, .sn-editor-side .sn-editor-acts .sn-act { justify-content: center; }
 /* two columns but a narrow form: the date takes its own row so the times have room */
@@ -613,7 +680,6 @@ div.sn-repeat-preview p { margin: 0; }
 /* never taller than the screen under the nav: on a short laptop the preview
    scrolls inside the panel and the buttons stay in sight */
 .sn-editor-side.sn-panel { display: flex; flex-direction: column; }
-.sn-pv .sn-row-img { max-height: 140px; }
 .sn-editor-side .sn-editor-acts { flex: none; }
 
 .sn-guests .sn-row-meta { margin-bottom: 24px; display: block; }
@@ -657,43 +723,79 @@ button.sn-cal-day { cursor: pointer;  }
 .sn-cal-dots span.k-workshop { background: var(--clay); }
 .sn-cal-hint { font-family: var(--ui); font-size: 15px; color: var(--ink-mute); line-height: 1.6; margin: 16px 0 0; }
 
-/* ── an organiser's page (HostProfilePage.js): a cover across the top, the
-   profile photo overlapping it, who they are and where; their photos; what's on ── */
-.sn-org-cover { position: relative; height: clamp(180px, 34vh, 420px); margin-top: 64px; background: #14160f; overflow: hidden; }
-.sn-org-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.sn-org-body { max-width: 1500px; margin: 0 auto; padding: 0 var(--gutter) clamp(72px, 12vh, 140px); }
-/* only the photo reaches up over the cover; the words start below it */
-.sn-org-head { display: flex; gap: clamp(20px, 3vw, 36px); align-items: flex-start; margin-top: 20px; position: relative; }
-.sn-org-avatar {
-  flex: none; width: clamp(104px, 13vw, 168px); aspect-ratio: 1; border-radius: 50%; overflow: hidden;
-  margin-top: calc(-20px - clamp(52px, 7vw, 92px));
-  border: 4px solid var(--paper); background: var(--paper-2); display: flex; align-items: center; justify-content: center;
+/* ── an organiser's page (HostProfilePage.js): the event page's sibling ──
+   Its grid and edges: back link and cover across the page; who they are, their
+   words and their photos down column one; what's on with them in a panel in
+   column two, beside them from the first screen. The cover is the 3:1 crop the
+   organiser framed in the editor (.sn-pageed-cover) — keep the two the same.
+   The photo sits over the name, never beside it, so the page has one left edge. */
+.sn-org-page {
+  --under: clamp(24px, 4vh, 40px);            /* from the cover to the name and the panel */
+  --av: clamp(96px, 9vw, 136px);              /* the profile photo */
+  max-width: 1500px; margin: 0 auto;
+  padding: calc(64px + clamp(12px, 3vh, 32px)) var(--gutter) clamp(72px, 12vh, 140px);
+  display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(320px, 1fr);
+  grid-template-areas: "owner owner" "back back" "cover cover" "head coming" "bio coming" "gallery coming";
+  grid-template-rows: auto auto auto auto auto 1fr;
+  column-gap: clamp(36px, 6vw, 112px); align-items: start;
 }
+.sn-org-page > * { min-width: 0; }
+.sn-org-owner { grid-area: owner; margin-bottom: 8px; }
+.sn-org-back { grid-area: back; display: flex; width: fit-content; }
+.sn-org-cover { grid-area: cover; position: relative; aspect-ratio: 3 / 1; min-height: 140px; max-width: 100%; /* else the min-height, through the ratio, makes it 420px wide on a phone */ background: #14160f; overflow: hidden; }
+.sn-org-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.sn-org-head { grid-area: head; display: flex; flex-direction: column; align-items: flex-start; }
+.sn-org-cover + .sn-org-head { margin-top: var(--under); }
+.sn-org-avatar {
+  position: relative; width: var(--av); aspect-ratio: 1; border-radius: 50%; overflow: hidden; margin-bottom: 16px;
+  border: 4px solid var(--paper); background: var(--paper-2);
+}
+/* over the cover's lower edge, half in and half out, set in from its corner */
+.sn-org-cover + .sn-org-head > .sn-org-avatar { margin-top: calc(var(--av) / -2 - var(--under)); margin-left: clamp(16px, 2.4vw, 32px); }
 .sn-org-avatar img { width: 100%; height: 100%; object-fit: cover; }
-.sn-org-avatar span { font-family: var(--display); font-size: clamp(34px, 4vw, 54px); color: var(--ink-mute); }
-.sn-org-id { min-width: 0; }
-.sn-org-id .sn-back { margin-bottom: 2px; }
-.sn-org-name { font-size: clamp(38px, 6vw, 92px); line-height: 1.1; margin: 0; overflow-wrap: anywhere; }
-.sn-org-tagline { font-family: var(--serif); font-style: italic; font-size: clamp(19px, 1.8vw, 24px); color: var(--ink-soft); margin: 12px 0 0; }
+.sn-org-name { font-size: var(--fs-display); line-height: 1.05; margin: 0; overflow-wrap: anywhere; text-wrap: balance; }
+.sn-org-tagline { font-family: var(--serif); font-size: var(--fs-read); line-height: 1.4; color: var(--ink-soft); margin: 12px 0 0; max-width: 44ch; text-wrap: balance; }
 .sn-org-links { display: flex; flex-wrap: wrap; gap: 0 24px; margin-top: 8px; }
-.sn-org-links a { font-family: var(--ui); font-size: 15px; color: var(--forest); display: inline-flex; align-items: center; gap: 8px; min-height: 44px; text-underline-offset: 4px; overflow-wrap: anywhere; }
-.sn-org-bio { max-width: 68ch; margin-top: clamp(28px, 5vh, 44px); }
-.sn-org-gallery { margin-top: clamp(44px, 8vh, 80px); }
-.sn-org-gallery ul { list-style: none; margin: 20px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 8px; }
-.sn-org-gallery button { display: block; width: 100%; aspect-ratio: 4 / 3; padding: 0; border: 0; background: var(--paper-2); cursor: zoom-in; overflow: hidden; }
-.sn-org-gallery img { width: 100%; height: 100%; object-fit: cover; transition: transform .3s var(--ease); }
-.sn-org .sn-hostpage-list { margin-top: clamp(44px, 8vh, 80px); }
-/* no cover photo: no empty band — the profile photo sits beside the name, under the site header */
-.sn-org.no-cover .sn-org-body { padding-top: calc(64px + clamp(24px, 5vh, 48px)); }
-.sn-org.no-cover .sn-org-head { margin-top: 0; }
-.sn-org.no-cover .sn-org-avatar { margin-top: 0; }
-/* the organiser on their own profile: a strip above it saying so (HostProfilePage OwnerStrip) */
-.sn-org-owner { max-width: 1500px; margin: 64px auto 0; padding: 16px var(--gutter) 0; }
+.sn-org-links a { font-family: var(--ui); font-size: var(--fs-ui); color: var(--forest); display: inline-flex; align-items: center; gap: 8px; min-height: 44px; text-underline-offset: 4px; overflow-wrap: anywhere; }
+.sn-org-links svg { flex: none; }
+.sn-org-bio { grid-area: bio; }
+
+/* what's on with them — the event page's panel, holding compact rows: the tile,
+   then the title and when, then price, places and Reserve on one line */
+.sn-org-coming {
+  grid-area: coming; position: sticky; top: 96px;
+  border: 1px solid var(--line); background: var(--paper); padding: clamp(20px, 2.2vw, 32px);
+}
+.sn-org-cover ~ .sn-org-coming { margin-top: var(--under); }
+.sn-org-coming.is-long { position: static; }   /* more than fits a screen: it scrolls with the page */
+.sn-org-coming-h { font-family: var(--display); font-weight: 400; font-size: var(--fs-title); line-height: 1.15; color: var(--ink); margin: 0 0 4px; }
+.sn-org-coming .sn-row.compact { grid-template-columns: 58px minmax(0, 1fr); gap: 8px 16px; align-items: start; padding: 20px 0; }
+.sn-org-coming .sn-row .sn-tile { grid-row: span 2; }
+.sn-org-coming .sn-row-side { grid-column: 2; flex-direction: row; flex-wrap: wrap; align-items: baseline; justify-content: flex-start; gap: 4px 16px; text-align: left; min-width: 0; }
+.sn-org-coming .sn-row-go { margin-left: auto; }
+.sn-org-coming li:last-child .sn-row { border-bottom: 0; padding-bottom: 0; }
+.sn-org-coming .sn-empty { padding: 16px 0 0; max-width: none; }
+.sn-org-coming .sn-empty .sn-empty-h { font-size: var(--fs-read); }
+.sn-org-coming .sn-empty p:last-of-type { margin-bottom: 20px; }
+
+/* their space: the first photo leads, the rest in squares. The mosaic is picked
+   by how many there are (nth-child counts), so no row ends with a hole. */
+.sn-org-gallery { grid-area: gallery; margin-top: clamp(48px, 8vh, 80px); }
+.sn-org-gallery ul { list-style: none; margin: 16px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.sn-org-gallery li { position: relative; aspect-ratio: 1; }
+.sn-org-gallery button { position: absolute; inset: 0; display: block; width: 100%; height: 100%; padding: 0; border: 0; background: var(--paper-2); cursor: zoom-in; overflow: hidden; }
+.sn-org-gallery img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .3s var(--ease); }
+@media (min-width: 601px) {
+  .sn-org-gallery li:only-child { grid-column: 1 / -1; aspect-ratio: 3 / 2; }
+  .sn-org-gallery li:first-child:nth-last-child(2) { grid-column: span 2; aspect-ratio: auto; }      /* two: wide + square */
+  .sn-org-gallery li:first-child:nth-last-child(n+3) { grid-column: span 2; grid-row: span 2; aspect-ratio: auto; }
+  .sn-org-gallery li:nth-child(3n+4):last-child { grid-column: 1 / -1; aspect-ratio: 3 / 1; }       /* 4, 7, 10: a band to end */
+  .sn-org-gallery li:nth-child(3n+5):last-child { grid-column: span 2; aspect-ratio: auto; }         /* 5, 8, 11: square + wide */
+}
+/* the organiser on their own profile: a strip above it saying so (OwnerStrip) */
 .sn-org-owner .sn-nudge { margin: 0; }
 .sn-org-owner-text { display: flex; flex-direction: column; gap: 4px; }
 .sn-org-owner-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; }
-.sn-org-owner + .sn-org-cover { margin-top: 16px; }
-.sn-org.no-cover .sn-org-owner ~ .sn-org-body { padding-top: clamp(24px, 5vh, 48px); }
 .sn-row-place { color: var(--ink-soft); }
 
 /* the photo viewer */
@@ -704,7 +806,7 @@ button.sn-cal-day { cursor: pointer;  }
 .sn-lb-close { top: 12px; right: 12px; }
 .sn-lb-prev { left: 12px; top: 50%; transform: translateY(-50%); }
 .sn-lb-next { right: 12px; top: 50%; transform: translateY(-50%); }
-.sn-lb-count { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); font-family: var(--ui); font-size: 14px; color: rgba(255, 255, 255, .75); }
+.sn-lb-count { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); font-family: var(--ui); font-size: var(--fs-sm); color: rgba(255, 255, 255, .75); }
 
 /* ── the organiser's page editor (OrganiserPageEditor.js) ── */
 .sn-pageed { max-width: 860px; }
@@ -777,13 +879,6 @@ button.sn-cal-day { cursor: pointer;  }
 .sn-place.on { border-color: var(--ink); color: var(--ink); background: var(--paper-2); }
 @media (any-pointer: coarse) { .sn-place { min-height: 44px; } }
 
-/* ── a host's public page ── */
-.sn-hostpage { max-width: 1500px; margin: 0 auto; }
-.sn-hostpage-name { font-size: clamp(40px, 8vw, 120px); margin: 12px 0 28px; line-height: 1.1; overflow-wrap: anywhere; }
-.sn-hostpage-bio { max-width: 68ch; margin-top: 0; }
-.sn-hostpage-link { font-family: var(--ui); font-size: 15px; color: var(--forest); text-underline-offset: 4px; display: inline-flex; align-items: center; min-height: 44px; }
-.sn-hostpage-list { margin-top: clamp(48px, 8vh, 88px); }
-
 
 /* ── shared states (parts.js) ── */
 
@@ -794,22 +889,51 @@ button.sn-cal-day { cursor: pointer;  }
 .sn-dialog-h { font-family: var(--display); font-weight: 400; font-size: 24px; line-height: 1.2; color: var(--ink); margin: 0 0 12px; overflow-wrap: anywhere; }
 .sn-dialog-b { font-family: var(--ui); font-size: 15px; line-height: 1.6; color: var(--ink-soft); margin: 0 0 20px; }
 .sn-dialog-acts { display: flex; justify-content: flex-end; gap: 12px; flex-wrap: wrap; }
+
+/* ── the framing tool (PhotoFramer.js): a fixed 4:5 window over the photo, what
+   falls outside it dimmed, thirds drawn on it; the view is sized from the
+   screen's height so the buttons stay in sight on a phone ── */
+.sn-dialog.sn-framer { width: min(600px, 100%); max-height: calc(100dvh - 32px); overflow-y: auto; }
+.sn-framer-b { font-family: var(--ui); font-size: var(--fs-sm); line-height: 1.5; color: var(--ink-soft); margin: 0 0 16px; }
+.sn-framer-view {
+  position: relative; overflow: hidden; height: clamp(220px, calc(100dvh - 400px), 560px);
+  background: #1b1d19; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab;
+}
+.sn-framer-view:active { cursor: grabbing; }
+.sn-framer-view:focus-visible { outline: 2px solid var(--forest); outline-offset: 3px; }
+.sn-framer-img { position: absolute; left: 50%; top: 50%; max-width: none; pointer-events: none; -webkit-user-drag: none; }
+.sn-framer-frame {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none;
+  box-shadow: 0 0 0 100vmax rgba(15, 17, 13, .62); outline: 2px solid #fff;
+}
+.sn-framer-frame::before, .sn-framer-frame::after { content: ''; position: absolute; border: 0 solid rgba(255, 255, 255, .45); }
+.sn-framer-frame::before { inset: 0 33.333%; border-left-width: 1px; border-right-width: 1px; }
+.sn-framer-frame::after { inset: 33.333% 0; border-top-width: 1px; border-bottom-width: 1px; }
+.sn-framer-wait { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; }
+.sn-framer-zoom { display: flex; align-items: center; gap: 8px 16px; margin: 12px 0 4px; }
+.sn-framer-zoom-l { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; }
+.sn-framer-zoom input { flex: 1; min-width: 0; min-height: 44px; accent-color: var(--forest); }
+/* the two choices side by side, on a phone too (the shared dialog stacks its own) */
+.sn-dialog-acts.sn-framer-acts { margin-top: 12px; flex-direction: row; flex-wrap: nowrap; }
+.sn-framer .sn-framer-acts .btn { flex: 1 1 0; justify-content: center; white-space: nowrap; }
 .sn-view .btn.sn-btn-danger, .sn-dialog .btn.sn-btn-danger { background: #8a2a1f; border-color: #8a2a1f; color: #fff; }
 
 /* page-shaped placeholders (PageSkeleton): still blocks, no shimmer */
 .sn-skeleton { padding: clamp(104px, 16vh, 168px) var(--gutter) 64px; max-width: 1500px; margin: 0 auto; }
 .sn-frame .sn-skeleton, .wl-book .sn-skeleton, .sn-calendar .sn-skeleton { padding: 16px 0; }
-.sn-skel-profile { padding-top: 64px; padding-left: 0; padding-right: 0; }
+.sn-skel-profile { padding-top: calc(64px + clamp(12px, 3vh, 32px) + 60px); }
 .sn-skel { display: block; background: var(--paper-2); border-radius: 2px; margin-bottom: 12px; }
 .sn-skel-page { display: flex; flex-direction: column; gap: 4px; max-width: 760px; }
-.sn-skel-profile .sn-skel-page { padding: 0 var(--gutter); }
+.sn-skel-profile .sn-skel-page { padding: 0; }
 .sn-skel-row { display: flex; gap: 16px; align-items: flex-start; padding: 16px 0; border-bottom: 1px solid var(--line-soft); }
 .sn-skel-row > div { flex: 1; }
 .sn-skel-tile { width: 56px; height: 72px; flex: none; margin: 0; }
 .sn-skel-head { padding: 12px 0 4px; }
+.sn-skel-facts { max-width: 640px; margin: 16px 0 24px; border-top: 1px solid var(--line-soft); }
+.sn-skel-facts > div { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 16px; padding: 16px 0 4px; border-bottom: 1px solid var(--line-soft); }
 .sn-skel-img { width: 100%; height: clamp(200px, 40vh, 420px); margin: 16px 0; }
-.sn-skel-cover { width: 100%; height: clamp(180px, 34vh, 420px); margin: 0; }
-.sn-skel-avatar { width: 104px; height: 104px; border-radius: 50%; margin-top: -52px; border: 4px solid var(--paper); }
+.sn-skel-cover { width: 100%; max-width: 100%; aspect-ratio: 3 / 1; min-height: 140px; margin: 0; }
+.sn-skel-avatar { width: clamp(96px, 9vw, 136px); aspect-ratio: 1; border-radius: 50%; margin-top: calc(clamp(96px, 9vw, 136px) / -2); margin-left: clamp(16px, 2.4vw, 32px); border: 4px solid var(--paper); }
 .sn-skel-field { height: 48px; margin-bottom: 24px; }
 
 /* a status line after an action, and the nudge to finish a profile */
@@ -832,12 +956,91 @@ button.sn-cal-day { cursor: pointer;  }
 .sn-frame .sn-table { margin-top: 0; }
 .sn-empty.sn-empty-in { padding: 32px 0; }
 /* a tab in parts by where events stand (Sent back to you, Waiting for our team, …) */
-.sn-part + .sn-part { border-top: 1px solid var(--line); }
-.sn-part-head { padding: 20px 0 4px; }
-.sn-part-h { font-family: var(--ui); font-size: var(--fs-ui); font-weight: 500; line-height: 1.4; color: var(--ink); margin: 0; display: flex; align-items: baseline; gap: 8px; }
-.sn-part-n { font-size: var(--fs-sm); font-weight: 400; color: var(--ink-mute); font-variant-numeric: tabular-nums; }
-.sn-part-hint { font-family: var(--ui); font-size: var(--fs-sm); line-height: 1.5; color: var(--ink-mute); margin: 4px 0 0; max-width: 68ch; }
-.sn-part.st-sent_back .sn-part-head { border-left: 2px solid var(--clay); padding-left: 12px; margin-left: -14px; }
+
+/* ── the organiser's Upcoming, as postcards ──
+   At a glance first (.sn-overview): how many are approved, waiting, drafts —
+   each a way to see only those. Then one grid of the cards guests see
+   (EventCard), most urgent first, where each stands above it and its actions under it. */
+.sn-overview { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 clamp(20px, 3vh, 28px); }
+/* one count each, marked the way its cards' bands are: filled for approved, dashed for waiting */
+.sn-overview-item {
+  min-height: 40px; display: inline-flex; align-items: center; gap: 8px; padding: 0 14px 0 12px; cursor: pointer;
+  font-family: var(--ui); font-size: var(--fs-sm); line-height: 1; color: var(--ink-soft);
+  background: #fffdf8; border: 1px solid var(--line);
+}
+.sn-overview-item::before { content: ''; flex: none; width: 10px; height: 10px; border-radius: 50%; border: 1px solid var(--ink-mute); }
+.sn-overview-item.st-live::before, .sn-overview-item.st-now::before { background: var(--forest); border-color: var(--forest); }
+.sn-overview-item.st-in_review::before { border: 1.5px dashed var(--sage); }
+.sn-overview-item.st-sent_back::before { background: var(--clay); border-color: var(--clay); }
+.sn-overview-item.st-draft::before, .sn-overview-item.st-expired::before { border-style: dashed; }
+.sn-overview-item:focus-visible { outline: 2px solid var(--forest); outline-offset: 2px; }
+.sn-overview-n { font-size: var(--fs-ui); font-weight: 500; color: var(--ink); font-variant-numeric: tabular-nums; }
+.sn-overview-item.is-all::before { display: none; }
+/* the one being shown */
+.sn-overview-item.on { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.sn-overview-item.on .sn-overview-n { color: var(--paper); }
+.sn-overview-item.on::before { border-color: var(--paper); }
+
+.sn-frame.is-cards { border: 0; background: none; padding: 0; margin-left: 0; margin-right: 0; }
+.sn-frame.is-cards .sn-pager { margin-top: clamp(24px, 4vh, 40px); }
+
+.sn-hcards > li.sn-hcard { display: flex; flex-direction: column; }
+.sn-hcard-card { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.sn-hcard-card > .evc { flex: none; }
+/* Side by side, cards line up part for part, as on the calendar (.evc-aligned):
+   each takes five of the grid's rows — where it stands, what and when, the
+   photos, the price, then its actions — so bands, photos and price lines meet
+   across a row however long a title or a note runs. */
+@supports (grid-template-rows: subgrid) {
+  ul.sn-hcards > li.sn-hcard:not(.is-open) { display: grid; grid-row: span 5; grid-template-rows: subgrid; row-gap: 0; }
+  ul.sn-hcards > li.sn-hcard:not(.is-open) > .sn-hcard-card { display: contents; }
+  ul.sn-hcards > li.sn-hcard:not(.is-open) .evc.has-photo { display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: 0; }
+  ul.sn-hcards > li.sn-hcard:not(.is-open) .evc:not(.has-photo) { grid-row: span 3; align-self: start; }
+  ul.sn-hcards > li.sn-hcard:not(.is-open) .sn-hcard-foot { align-self: start; }
+}
+/* where it stands, in a band across the card's top edge */
+.sn-hcard-band {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: 0;
+  padding: 10px var(--evc-edge, 14px); border: 1px solid var(--line); border-bottom: 0;
+  font-family: var(--ui); font-size: var(--fs-sm); line-height: 1.4; color: var(--ink-soft); background: #fffefb;
+}
+.sn-hcard-band .sn-status { padding: 0; border: 0; background: none; color: var(--ink); font-weight: 500; }
+.sn-hcard-band .sn-status.st-now::before { margin-right: 6px; }
+.sn-hcard-band.st-live, .sn-hcard-band.st-now { background: var(--forest); border-color: var(--forest); color: rgba(245, 245, 240, .86); }
+.sn-hcard-band.st-live .sn-status, .sn-hcard-band.st-now .sn-status { color: var(--paper); }
+.sn-hcard-band.st-in_review { border: 1px dashed var(--sage); border-bottom: 0; background: var(--paper-2); }
+.sn-hcard-band.st-sent_back { background: var(--blush); border-color: var(--clay); border-top-width: 3px; }
+.sn-hcard-band.st-draft, .sn-hcard-band.st-expired { border-style: dashed; border-bottom: 0; }
+.sn-hcard-band.st-cancelled .sn-status { color: var(--ink-mute); }
+/* a weekly class whose dates differ: one count after another */
+.sn-hcard-band .sn-status + .sn-status::before { content: '·'; margin-right: 10px; color: var(--ink-mute); font-weight: 400; }
+/* under the card: bookings and when it was sent or approved, then what to do */
+.sn-hcard-foot { display: flex; flex-direction: column; gap: 8px; padding: 12px 2px 0; }
+.sn-hcard-meta { display: flex; flex-direction: column; gap: 2px; margin: 0; }
+.sn-hcard-foot .sn-hrow-note { margin: 0; }
+.sn-hcard .sn-hrow-acts { justify-content: flex-start; max-width: none; gap: 0 20px; align-items: center; }
+.sn-hcard .sn-acts-wide { display: none; }
+.sn-hcard .sn-acts-more { display: block; position: relative; margin-left: auto; }
+.sn-hcard-card .sn-acts-menu { right: 0; }
+/* a weekly class opened: its dates beside its card, across the grid */
+.sn-hcards > li.sn-hcard.is-open {
+  grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: clamp(16px, 1.8vw, 28px); align-items: start;
+}
+.sn-hcard-dates { min-width: 0; border: 1px solid var(--line); background: #fffdf8; padding: 4px 20px 8px; }
+.sn-hcard-dates-h { font-family: var(--ui); font-size: var(--fs-ui); font-weight: 500; color: var(--ink); margin: 12px 0 4px; }
+.sn-hcard-dates .sn-hlist-nested { padding-left: 0; background: none; margin: 0; }
+.sn-hcard-dates .sn-hlist > li:last-child > .sn-hrow, .sn-hcard-dates .sn-hrow:last-child { border-bottom: 0; }
+@media (max-width: 1080px) {
+  .sn-hcards > li.sn-hcard.is-open { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+  .sn-hcards > li.sn-hcard.is-open { display: flex; flex-direction: column; gap: 16px; }
+  /* the counts in one line that scrolls sideways, rather than four rows of them */
+  .sn-overview { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: calc(-1 * var(--gutter)); padding-right: var(--gutter); }
+  .sn-overview::-webkit-scrollbar { display: none; }
+  .sn-overview-item { flex: none; }
+  .sn-hcard-dates { padding: 4px 16px 8px; }
+}
 .sn-pager { display: flex; align-items: center; justify-content: flex-end; gap: 4px 16px; padding: 8px 0; border-top: 1px solid var(--line-soft); font-family: var(--ui); font-size: 14px; color: var(--ink-mute); }
 .sn-pager-n { margin-right: auto; font-variant-numeric: tabular-nums; }
 
@@ -854,6 +1057,7 @@ button.sn-cal-day { cursor: pointer;  }
 
 /* ── hover: only where there is a pointer that hovers ── */
 @media (hover: hover) {
+  .sn-overview-item:hover { border-color: var(--ink); color: var(--ink); }
   .sn-chip:hover:not(:disabled):not(.on) { border-color: var(--ink); color: var(--ink); }
   .sn-row:hover { background: var(--paper-2); }
   .sn-row:hover .sn-row-go { text-decoration-thickness: 2px; }
@@ -872,7 +1076,6 @@ button.sn-cal-day { cursor: pointer;  }
   .sn-kindcard:hover:not(.on) { border-color: var(--ink); }
   .sn-photo-drop:hover { border-color: var(--ink); }
   .sn-video-poster:hover .sn-video-play { background: var(--forest); }
-  a.sn-cur-card:hover { border-color: var(--forest); background: var(--paper-2); }
   .sn-org-gallery button:hover img { transform: scale(1.03); }
   .sn-place:hover:not(.on) { border-color: var(--ink); }
 }
@@ -885,22 +1088,22 @@ button.sn-cal-day { cursor: pointer;  }
 
 /* ── one column ── */
 @media (max-width: 860px) {
-  .sn-cur-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .sn-pick-note p { font-size: 22px; }
   .sn-row { grid-template-columns: 62px minmax(0, 1fr); }
-  .sn-row.has-img { grid-template-columns: 62px minmax(0, 1fr) 92px; }
-  .sn-row.has-img .sn-row-side { grid-column: 2 / -1; }
-  .sn-row-img { max-width: 92px; max-height: 120px; }
+  /* the calendar's list: the same two parts, a smaller picture */
   .sn-row.compact { grid-template-columns: 58px minmax(0, 1fr); }
   .sn-row-side { grid-column: 2; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 8px 16px; text-align: left; min-width: 0; }
   .sn-tile { width: 62px; }
   .sn-cal-day { min-height: 96px; padding: 8px; }
   .sn-cal-item { -webkit-line-clamp: 1; }
   .sn-detail { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
-  .sn-detail > :is(.sn-detail-back, .sn-detail-head, .sn-detail-img, .sn-detail-video, .sn-detail-body, .sn-more, .sn-panel) { grid-column: 1; grid-row: auto; }
-  .sn-detail-sum { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; font-family: var(--ui); font-size: var(--fs-ui); color: var(--ink); margin: 16px 0 0; }
-  .sn-detail-sum .sn-seats { font-size: inherit; }
-  .sn-panel { position: static; margin-top: clamp(28px, 5vh, 40px); }
+  .sn-org-page { display: block; }
+  .sn-org-coming { position: static; margin-top: clamp(32px, 5vh, 48px); }
+  .sn-org-cover ~ .sn-org-coming { margin-top: clamp(32px, 5vh, 48px); }
+  .sn-detail > :is(.sn-detail-back, .sn-detail-head, .sn-detail-about, .sn-detail-img, .sn-detail-video, .sn-more, .sn-panel) { grid-column: 1; grid-row: auto; }
+  .sn-facts.sn-glance > div.is-narrow { display: grid; }
+  /* as wide as the facts above it, so the form's fields and buttons don't stretch across a tablet */
+  .sn-panel { position: static; margin-top: clamp(28px, 5vh, 40px); max-width: 640px; }
   .sn-reserve-bar {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 150;
     display: flex; align-items: center; justify-content: space-between; gap: 16px;
@@ -983,27 +1186,18 @@ button.sn-cal-day { cursor: pointer;  }
   .sn-chip { flex: 1 1 auto; justify-content: center; padding: 0 12px; letter-spacing: 0; }
   .sn-toolbar .sn-filters { display: grid; grid-template-columns: 1fr 1fr; }  /* everything + three kinds: 2 × 2 */
 
-  /* the picks: one row that scrolls sideways — all of them, no "Show all" */
-  .sn-cur-list {
-    display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
-    margin: 0 calc(-1 * var(--gutter)); padding: 2px var(--gutter) 8px; scroll-padding-left: var(--gutter);
-  }
-  .sn-cur-list::-webkit-scrollbar { display: none; }
-  .sn-cur-list > li, .sn-cur-list:not(.is-open) > li:nth-child(n+7) { display: flex; flex: 0 0 84%; scroll-snap-align: start; }
-  .sn-cur-list > li:only-child { flex-basis: 100%; }
-  .sn-cur-more { display: none; }
-  .sn-cur-card { padding: 20px 16px 16px; }
+  /* the picks: one under another — each card's photos swipe sideways, so the
+     list itself can't; "Show all" stays, as on a wide screen */
+  .sn-cards { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   .sn-view-switch { width: 100%; }
   .sn-toolbar-end { flex-direction: column; align-items: stretch; }
   .sn-org-link { align-self: flex-start; }
   .sn-view-switch .sn-seg-opt { flex: 1; }
 
   /* rows: tile left, text right; a photo takes its own full-width band; price line last */
-  .sn-month-h { font-size: 26px; }
   .sn-row { grid-template-columns: 56px minmax(0, 1fr); column-gap: 16px; row-gap: 12px; padding: 20px 0; }
-  .sn-row.has-img { grid-template-columns: 56px minmax(0, 1fr); }
-  .sn-row.has-img .sn-row-img { grid-column: 1 / -1; grid-row: 2; justify-self: start; max-width: 100%; max-height: 220px; }
-  .sn-row.has-img .sn-row-side { grid-column: 2; grid-row: 3; }
+  /* the calendar's list: the picture moves into the words' column, between what
+     it is and the price — title, picture and price share one left edge */
   .sn-row.compact { grid-template-columns: 50px minmax(0, 1fr); }
   .sn-row-main { gap: 4px; }
   .sn-row-side { gap: 4px 12px; width: 100%; }
@@ -1026,8 +1220,10 @@ button.sn-cal-day { cursor: pointer;  }
   /* one gathering */
   .sn-detail { padding-top: clamp(92px, 14vh, 120px); }
   .sn-detail-title { margin-top: 8px; }
+  .sn-facts.sn-glance { margin-top: 20px; }
+  .sn-facts.sn-glance > div { grid-template-columns: 76px minmax(0, 1fr); gap: 12px; padding: 12px 0; }
+  .sn-detail-about { margin-top: 36px; }
   .sn-detail-img { margin-top: 24px; }
-  .sn-detail-img img { max-height: 60vh; }
   .sn-panel { margin-top: 24px; padding: 20px 20px 24px; margin-left: calc(-1 * var(--gutter) + 2px); margin-right: calc(-1 * var(--gutter) + 2px); }
   .sn-facts > div { grid-template-columns: 72px minmax(0, 1fr); }
   .sn-submit, .sn-done .btn, .sn-closed .btn { width: 100%; justify-content: center; }
@@ -1047,15 +1243,6 @@ button.sn-cal-day { cursor: pointer;  }
   .sn-dash-links { justify-content: space-between; gap: 0 12px; }
   .sn-acts-wide { display: none; }
   .sn-acts-more { display: block; position: relative; margin-left: auto; }
-  .sn-acts-more > summary { list-style: none; }
-  .sn-acts-more > summary::-webkit-details-marker { display: none; }
-  .sn-acts-more > summary::after { content: ''; width: 6px; height: 6px; margin: -3px 2px 0 8px; border-right: 1px solid currentColor; border-bottom: 1px solid currentColor; transform: rotate(45deg); }
-  .sn-acts-more[open] > summary { color: var(--ink); }
-  .sn-acts-menu {
-    position: absolute; right: 0; top: 100%; z-index: 20; min-width: 210px; padding: 8px 16px;
-    display: flex; flex-direction: column; background: var(--paper); border: 1px solid var(--line); box-shadow: 0 14px 32px rgba(20, 22, 15, .07);
-  }
-  .sn-acts-menu .sn-act { width: 100%; }
   .sn-hrow { grid-template-columns: 50px minmax(0, 1fr); gap: 12px 16px; padding: 16px 0; }
   .sn-hrow-acts { gap: 0 20px; }
   .sn-hrow.nested { padding-right: 0; }
@@ -1082,19 +1269,14 @@ button.sn-cal-day { cursor: pointer;  }
   .sn-editor-acts .sn-act { justify-content: center; }
   .sn-video-play { width: 58px; height: 58px; }
   .sn-reserve-bar .btn { min-width: 132px; }
-  .sn-hostpage-name { font-size: clamp(36px, 11vw, 48px); }
-  .sn-org-cover { margin-top: 56px; height: 180px; }
-  .sn-org-owner { margin-top: 56px; }
-  .sn-org.no-cover .sn-org-body { padding-top: calc(56px + 24px); }
-  .sn-org-head { flex-direction: column; align-items: flex-start; gap: 12px; margin-top: 0; }
-  .sn-org-avatar { width: 104px; margin-top: -52px; }
-  .sn-org-name { font-size: clamp(34px, 10vw, 46px); }
-  .sn-org-gallery ul { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .sn-org-page { padding-top: calc(56px + 8px); }
+  .sn-skel-profile { padding-top: calc(56px + 8px + 60px); }
+  .sn-org-gallery ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sn-org-gallery li:first-child { grid-column: 1 / -1; aspect-ratio: 3 / 2; }
+  .sn-org-gallery li:nth-child(2n):last-child { grid-column: 1 / -1; aspect-ratio: 2 / 1; }
   .sn-pageed-avatar { width: 96px; }
   .sn-pageed-gallery { grid-template-columns: repeat(3, 1fr); gap: 8px; }
   .sn-pageed-save .btn { width: 100%; justify-content: center; }
-  .sn-cur-card.has-img { padding-top: 0; }
-  .sn-cur-img { width: calc(100% + 32px); margin: 0 -16px 4px; }
 }
 
 /* ── the calendar pop-up: a day's gatherings beside the day; a sheet on a phone ──

@@ -1,0 +1,149 @@
+/* ─────────────────────────────────────────────────────────────────────────
+   One event as a card (EventCard.js) and its photo carousel.
+
+   Its own sheet, `evc-` classes only: the home page draws these cards and
+   doesn't load sanctuary.css. Tokens from styles/variables.css.
+
+   The card is a print: a white border all round and a deeper one along the
+   bottom — where a print is written on, and where this one says what it
+   costs, how many places are left, and Reserve. Top to bottom: what and
+   when, the photos, the way in. The same order on a phone and a desktop.
+   ───────────────────────────────────────────────────────────────────────── */
+
+.evc {
+  --evc-edge: clamp(12px, 3.4vw, 16px);
+  position: relative; display: flex; flex-direction: column; min-width: 0;
+  padding: var(--evc-edge) var(--evc-edge) 0;
+  background: #fffefb; color: var(--ink);
+  border: 1px solid var(--line);
+  box-shadow: 0 1px 2px rgba(31, 38, 32, .05), 0 10px 24px -14px rgba(31, 38, 32, .22);
+}
+
+/* ── what and when ── */
+.evc-head { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: clamp(12px, 3vw, 16px); align-items: start; padding-bottom: var(--evc-edge); }
+.evc-tile { width: 62px; border: 1px solid var(--ink); display: flex; flex-direction: column; align-items: center; padding: 6px 0 8px; background: var(--paper); }
+.evc-tile-dow, .evc-tile-mon { font-family: var(--ui); font-size: var(--fs-sm); line-height: 1.3; color: var(--ink-mute); }
+.evc-tile-day { font-family: var(--display); font-size: var(--fs-title); line-height: 1.1; }
+.evc-tile.is-empty { border-color: var(--line); color: var(--ink-mute); }
+.evc-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.evc-main > * { margin: 0; }
+.evc-tags { display: flex; gap: 4px 12px; align-items: baseline; flex-wrap: wrap; }
+.evc-kind { font-family: var(--ui); font-size: var(--fs-sm); font-weight: 500; color: var(--sage); }
+.evc-kind.is-class { color: var(--forest); }
+.evc-kind.is-workshop { color: var(--clay); }
+.evc-repeat { font-family: var(--ui); font-size: var(--fs-sm); color: var(--ink-soft); }
+.evc-video { display: inline-flex; align-items: center; gap: 4px; font-family: var(--ui); font-size: var(--fs-sm); color: var(--ink-soft); }
+.evc-title { font-family: var(--display); font-weight: 400; font-size: var(--fs-title); line-height: 1.12; text-wrap: balance; overflow-wrap: anywhere; }
+.evc-title.is-empty { color: var(--ink-mute); }
+.evc-meta { font-family: var(--ui); font-size: var(--fs-sm); line-height: 1.5; color: var(--ink-mute); overflow-wrap: anywhere; }
+.evc-place { color: var(--ink-soft); }
+
+/* the title is the card's link, stretched over all of it; the photos sit above */
+.evc-link { color: inherit; text-decoration: none; }
+.evc-link::after { content: ''; position: absolute; inset: 0; }
+.evc-link:focus-visible { outline: none; }
+.evc-link:focus-visible::after { outline: 2px solid var(--forest); outline-offset: 3px; }
+
+/* ── the photos ── */
+.evc-photos { position: relative; z-index: 1; }
+/* Every event photo has one shape, 4:5, and fills it edge to edge — on every
+   card and the event's own page — so all events line up. The editor's framing
+   tool (PhotoFramer.js) cuts each photo to 4:5 as it's added; one added before
+   that is centred and trimmed to fit here, until its organiser reframes it. */
+.evc-track {
+  display: flex; aspect-ratio: 4 / 5; background: var(--paper-2);
+  overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain;
+  scrollbar-width: none; -webkit-overflow-scrolling: touch;
+}
+.evc-track::-webkit-scrollbar { display: none; }
+.evc-track.is-link { cursor: pointer; }
+.evc-photos:not(.is-many) .evc-track { overflow: hidden; }
+.evc-slide { flex: 0 0 100%; min-width: 0; height: 100%; scroll-snap-align: start; scroll-snap-stop: always; }
+/* the editor's preview before any photo: the frame the cover will fill */
+.evc-photos.is-slot .evc-track { display: grid; place-items: center; overflow: hidden; border: 1px dashed var(--ink-mute); }
+.evc-slot { padding: 16px; max-width: 24ch; text-align: center; font-family: var(--ui); font-size: var(--fs-sm); line-height: 1.5; color: var(--ink-mute); }
+/* (two classes on purpose: the event page sizes its single photo with `.sn-detail-img img`, which must not reach in here) */
+.evc-photos .evc-slide img { display: block; width: 100%; height: 100%; max-width: none; max-height: none; object-fit: cover; -webkit-user-drag: none; user-select: none; }
+
+.evc-arrow {
+  position: absolute; top: calc(50% - 20px - 11px); width: 40px; height: 40px; padding: 0;
+  display: grid; place-items: center; border-radius: 50%;
+  background: rgba(255, 254, 251, .92); color: var(--ink); border: 1px solid var(--line); cursor: pointer;
+}
+.evc-arrow.is-prev { left: 8px; }
+.evc-arrow.is-next { right: 8px; }
+/* a finger needs 44px; the circle stays 40 */
+.evc-arrow::before { content: ''; position: absolute; inset: -4px; }
+/* at either end the arrow stays (and stays focusable — see EventCard.js), dimmed */
+.evc-arrow[aria-disabled="true"] { opacity: .32; cursor: default; }
+.evc-arrow:focus-visible { outline: 2px solid var(--forest); outline-offset: 2px; }
+.evc-dots { display: flex; justify-content: center; align-items: center; gap: 6px; height: 22px; }
+.evc-dot { width: 6px; height: 6px; border-radius: 50%; background: rgba(31, 38, 32, .26); }
+.evc-dot.on { background: var(--ink); }
+/* the editor's preview with fewer than two photos: the carousel to come, faint
+   and inert — an outline arrow, hollow dots for the photos not added yet */
+.evc-arrow.is-ghost { border-style: dashed; border-color: var(--ink-mute); background: rgba(255, 254, 251, .7); color: var(--ink-mute); cursor: default; pointer-events: none; }
+.evc-dots.is-ghost .evc-dot { background: transparent; box-shadow: inset 0 0 0 1px var(--ink-mute); }
+.evc-dots.is-ghost .evc-dot.on { background: var(--ink-mute); box-shadow: none; }
+
+/* ── the deep lower edge: price, places, the way in ── */
+/* The price and the places stand one over the other — two facts, each read at
+   a glance, not one run-on line ("₹500 20 places left") — with Reserve level
+   with the pair at the right. */
+.evc-foot {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px;
+  min-height: 84px; padding: 16px 0 20px; margin-top: auto;
+}
+.evc:not(.has-photo) .evc-foot { border-top: 1px solid var(--line-soft); }
+.evc-cost { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
+.evc-price { font-family: var(--display); font-size: var(--fs-read); line-height: 1; color: var(--ink); }
+/* The places: ink-soft words, and a dot that says how it stands — sage while
+   there's room, clay when only a few are left or none. The word carries it; the
+   colour only helps (clay is ~3:1 here, so never the text itself). */
+.evc-seats {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-family: var(--ui); font-size: var(--fs-sm); line-height: 1.3; color: var(--ink-soft);
+}
+.evc-seats::before { content: ''; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--sage); }
+.evc-seats:is(.is-few, .is-full) { font-weight: 500; color: var(--ink); }
+.evc-seats:is(.is-few, .is-full)::before { background: var(--clay); }
+.evc-go {
+  margin-left: auto; min-height: 44px; padding: 0 20px; display: inline-flex; align-items: center;
+  font-family: var(--ui); font-size: var(--fs-ui); font-weight: 500; white-space: nowrap;
+  background: var(--forest); color: var(--paper); border: 1px solid var(--forest);
+}
+.evc-go.is-quiet { background: transparent; color: var(--ink); border-color: var(--ink); }
+
+@media (hover: hover) {
+  .evc.is-link:hover { border-color: var(--ink); }
+  .evc.is-link:hover .evc-go { background: var(--forest-deep); border-color: var(--forest-deep); }
+  .evc.is-link:hover .evc-go.is-quiet { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .evc-arrow:not([aria-disabled="true"]):hover { background: #fff; border-color: var(--ink); }
+}
+
+/* ── cards side by side line up part for part ──
+   A list opts in with `.evc-aligned` on its grid (the calendar's list, Linda's
+   curation, the home page). Each card takes three of the grid's rows — what and
+   when, the photos, the price and Reserve — so across a row the photos start
+   at one height and the lower edges meet, however many lines a title takes.
+   A card with no photos keeps its own height. Without subgrid, the list's own
+   rules (each card stretched to its cell) apply. `ul` raises the specificity
+   above those lists' `> li` rules, whichever sheet loads last. */
+@supports (grid-template-rows: subgrid) {
+  ul.evc-aligned > li { display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: 0; }
+  ul.evc-aligned > li > .evc.has-photo { display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: 0; }
+  ul.evc-aligned > li > .evc:not(.has-photo) { grid-row: 1 / -1; align-self: start; }
+}
+
+/* ── a list of them: one to a row, at a width a photo reads well at ── */
+.evc-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 560px); gap: clamp(24px, 4vh, 40px); }
+.evc-list.is-centred { justify-content: center; }
+.evc-list > li { min-width: 0; }
+
+/* ── the event's own page: the same carousel and shape, no card round it ── */
+.evc-photos.is-page .evc-arrow { width: 44px; height: 44px; top: calc(50% - 22px - 11px); }
+
+@media (max-width: 420px) {
+  .evc-tile { width: 54px; }
+  .evc-go { padding: 0 16px; }
+}

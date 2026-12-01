@@ -5,7 +5,7 @@ import { HelmetProvider } from 'react-helmet-async';
 import HostPage, { validateIntro } from './HostPage';
 import {
   getMyHost, requestToHost, listMyGatherings, listRsvps, getMyGathering, saveGathering, listRoomBusy,
-  listSeries, createSeries, updateSeries, setGatheringStatus, deleteDraft,
+  listSeries, createSeries, updateSeries, setGatheringStatus, deleteDraft, uploadImage,
 } from '../../services/sanctuaryService';
 import { useAuth } from '../../context/AuthContext';
 import { formatWhen, istToIso, istToday, addDays, isoToIstParts } from '../../utils/sanctuary';
@@ -35,6 +35,9 @@ jest.mock('../../services/sanctuaryService', () => ({
   listSeries: jest.fn(),
 }));
 jest.mock('../../context/AuthContext', () => ({ useAuth: jest.fn() }));
+// the framing tool's browser half (decode, canvas): jsdom has neither
+// (their behaviour is set in beforeEach: this project's jest resets mocks before every test)
+jest.mock('./framePhoto', () => ({ loadPhoto: jest.fn(), exportFrame: jest.fn() }));
 
 global.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -80,7 +83,7 @@ const type = (input, value) => act(() => {
   input.dispatchEvent(new Event('input', { bubbles: true }));
 });
 
-test('the introduction is a note to our team: it asks for one, and never calls it a profile', () => {
+test('the introduction is a note to the Conscious team: it asks for one, and never calls it a profile', () => {
   expect(validateIntro({ displayName: 'Asha', intro: '', link: '', phone: '' }).errors.intro).toMatch(/few lines/);
   expect(validateIntro({ displayName: 'Asha', intro: 'Hi there', link: '', phone: '' }).errors.intro).toMatch(/A little more/);
   const ok = validateIntro({ displayName: ' Asha ', intro: '  I hold sound baths, monthly, in Auroville.  ', link: '', phone: '' });
@@ -198,7 +201,8 @@ const at = (days, hours = 0) => new Date(Date.now() + days * DAY + hours * 36e5)
 const event = (over = {}) => ({
   id: 'b7a6c1d2-0000-4000-8000-000000000001', kind: 'class', title: 'Morning Hatha', description: '', status: 'published',
   starts_at: at(5), ends_at: at(5, 1), location: 'Conscious Sanctuary, Auroville Road', at_sanctuary: true,
-  price_inr: null, capacity: null, image_path: null, video_url: null, video_path: null, series_id: null, ...over,
+  // every event sent for review or live has a cover photo (hasCover); a test that needs none says so
+  price_inr: null, capacity: null, image_path: `${UID}/cover.jpg`, video_url: null, video_path: null, series_id: null, ...over,
 });
 const built = () => row({ avatar_path: `${UID}/a.jpg`, bio: 'Potter.', cover_path: `${UID}/c.jpg` });
 const selectedTab = () => text('[role="tab"][aria-selected="true"]');
@@ -209,10 +213,13 @@ test('two tabs: everything not over is in Upcoming, so nothing hides behind a ta
   await open();
   expect([...el.querySelectorAll('[role="tab"]')].map((t) => t.firstChild.textContent)).toEqual(['Upcoming', 'Past']);
   expect(selectedTab()).toBe('Upcoming2');
-  expect(text('.sn-part-h')).toBe('Waiting for our team1');
+  // each event is its postcard, with where it stands across its top — the waiting one first
+  expect($('.sn-hcard-band .sn-status').textContent).toBe('In review');
+  expect(text('.sn-hcard-say')).toBe('Waiting for the Conscious team');
+  expect(counts()).toEqual(['All 2', '1 in review', '1 approved']);
 });
 
-test('saving an event that’s waiting for review: it shows under Waiting for our team, and never claims it’s live', async () => {
+test('saving an event that’s waiting for review: it shows under Waiting for the Conscious team, and never claims it’s live', async () => {
   getMyHost.mockResolvedValue(built());
   const waiting = event({ status: 'in_review' });
   getMyGathering.mockResolvedValue(waiting);
@@ -223,23 +230,31 @@ test('saving an event that’s waiting for review: it shows under Waiting for ou
   await act(async () => { byText('button', 'Save changes').click(); });
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   expect(saveGathering).toHaveBeenCalled();
-  expect(text('.sn-notice')).toContain('Changes saved. It goes live once our team approves it.');
+  expect(text('.sn-notice')).toContain('Changes saved. It goes live once the Conscious team approves it.');
   expect(el.textContent).not.toContain('They’re live now');
-  // a live event exists, and this one is on the same page, under its own heading
-  expect(rowOf('Morning Hatha').closest('.sn-part').querySelector('.sn-part-h').firstChild.textContent).toBe('Waiting for our team');
+  // a live event exists, and this one is on the same page, its band saying it's waiting
+  expect(rowOf('Morning Hatha').querySelector('.sn-hcard-say').textContent).toBe('Waiting for the Conscious team');
 });
 
-test('a title opens the event: a live one’s page, a draft’s editor; a cancelled one stays plain', async () => {
+test('a card opens the event: a live one’s page, a draft’s editor; a cancelled one stays plain', async () => {
   getMyHost.mockResolvedValue(built());
   const live = event();
   const draft = event({ id: 'b7a6c1d2-0000-4000-8000-000000000003', title: 'Clay evening', status: 'draft' });
   const off = event({ id: 'b7a6c1d2-0000-4000-8000-000000000004', title: 'Sound bath', status: 'cancelled' });
   listMyGatherings.mockResolvedValue([live, draft, off]);
   await open();
-  const title = (t) => [...el.querySelectorAll('.sn-hrow .sn-row-title')].find((n) => n.textContent === t);
-  expect(title('Morning Hatha').getAttribute('href')).toBe(`/sanctuary/${live.id}`);
-  expect(title('Sound bath').tagName).toBe('SPAN');
-  expect(title('Clay evening').getAttribute('href')).toBe(`/sanctuary/host/edit/${draft.id}`);
+  // the postcard guests see, its title the link, the way in in the organiser's words
+  const card = (t) => [...el.querySelectorAll('.sn-hcard .evc')].find((c) => c.querySelector('.evc-title').textContent === t);
+  expect(card('Morning Hatha').querySelector('.evc-link').getAttribute('href')).toBe(`/sanctuary/${live.id}`);
+  expect(card('Morning Hatha').querySelector('.evc-go').textContent).toBe('See it live');
+  expect(card('Clay evening').querySelector('.evc-link').getAttribute('href')).toBe(`/sanctuary/host/edit/${draft.id}`);
+  expect(card('Clay evening').querySelector('.evc-go').textContent).toBe('Edit');
+  expect(card('Sound bath').querySelector('.evc-link')).toBeNull();
+  expect(card('Sound bath').querySelector('.evc-go')).toBeNull();
+  // its photo, as guests see it
+  expect(card('Morning Hatha').querySelector('.evc-slide img').getAttribute('src')).toBe(`https://img.test/${UID}/cover.jpg`);
+  // nobody's organiser name on their own card
+  expect(card('Morning Hatha').querySelector('.evc-meta').textContent).not.toContain('with Asha');
 });
 
 // ── where each event stands: approved, sent back, waiting, happening now ────
@@ -247,8 +262,11 @@ test('a title opens the event: a live one’s page, a draft’s editor; a cancel
 const ymd = (n) => addDays(istToday(), n); // a date in Auroville, n days from today
 const isoDay = (o) => isoToIstParts(o.starts_at).date;
 const id = (n) => `b7a6c1d2-0000-4000-8000-0000000001${String(n).padStart(2, '0')}`;
-const parts = () => [...el.querySelectorAll('.sn-part-h')].map((h) => h.firstChild.textContent);
-const rowOf = (t) => [...el.querySelectorAll('.sn-hrow')].find((r) => r.querySelector('.sn-row-title')?.textContent === t);
+// Upcoming's cards in order, by where each stands; and the counts over them
+const states = () => [...el.querySelectorAll('.sn-hcards > .sn-hcard')].map((c) => c.className.match(/\bst-(\w+)/)[1]);
+const counts = () => [...el.querySelectorAll('.sn-overview-item')].map((b) => b.textContent.replace(/\s+/g, ' ').trim());
+// an event's card (Upcoming) or row (Past, a class's dates), by its title
+const rowOf = (t) => [...el.querySelectorAll('.sn-hcard, .sn-hrow')].find((r) => r.querySelector('.evc-title, .sn-row-title')?.textContent === t);
 const tab = (name) => act(async () => { [...el.querySelectorAll('[role="tab"]')].find((t) => t.firstChild.textContent === name).click(); });
 
 const MIX = () => [
@@ -259,11 +277,16 @@ const MIX = () => [
   event({ id: id(5), title: 'Breathwork', status: 'draft' }),
 ];
 
-test('Upcoming is in parts by where events stand, most urgent first, each row saying when and what next', async () => {
+test('Upcoming is one grid, most urgent first, each card saying where it stands and what next; the counts narrow it', async () => {
   getMyHost.mockResolvedValue(built());
   listMyGatherings.mockResolvedValue(MIX());
   await open();
-  expect(parts()).toEqual(['Sent back to you', 'Happening now', 'Waiting for our team', 'Approved', 'Drafts']);
+  expect(states()).toEqual(['sent_back', 'now', 'in_review', 'live', 'draft']);
+  expect(counts()).toEqual(['All 5', '1 sent back', '1 happening now', '1 in review', '1 approved', '1 draft']);
+  // Approved is filled, waiting drawn in lines — the band says the word and what it means
+  expect(rowOf('Morning Hatha').querySelector('.sn-hcard-band').className).toContain('st-live');
+  expect(rowOf('Morning Hatha').querySelector('.sn-hcard-say').textContent).toBe('On the calendar — guests can book');
+  expect(rowOf('Breathwork').querySelector('.sn-hcard-say').textContent).toBe('Only you can see it');
   expect(rowOf('Kirtan').querySelector('.sn-status').textContent).toBe('Happening now');
   const live = rowOf('Morning Hatha');
   expect(live.querySelector('.sn-status').textContent).toBe('Approved');
@@ -271,7 +294,7 @@ test('Upcoming is in parts by where events stand, most urgent first, each row sa
 
   const back = rowOf('Clay evening');
   expect(back.querySelector('.sn-status').textContent).toBe('Sent back');
-  expect(back.querySelector('.sn-hrow-note').textContent).toBe('Our team’s note: “Please add the address.”');
+  expect(back.querySelector('.sn-hrow-note').textContent).toBe('The Conscious team’s note: “Please add the address.”');
   expect(back.querySelector('.sn-hrow-state').textContent).toBe('Sent back Sat 21 Nov');
   // changing it comes first; once changed (saved as a draft), it goes back from here
   expect(byText('a', 'Make changes').getAttribute('href')).toBe(`/sanctuary/host/edit/${id(3)}`);
@@ -279,6 +302,39 @@ test('Upcoming is in parts by where events stand, most urgent first, each row sa
   expect(byText('button', 'Send again').className).not.toContain('strong');
   expect(rowOf('Sound bath').querySelector('.sn-hrow-state').textContent).toBe('Sent for review Sun 22 Nov · you’ll hear by email');
   expect(rowOf('Breathwork').querySelector('.sn-status').textContent).toBe('Draft');
+
+  // one count shows just those; again, or All, shows everything
+  const only = (label) => act(async () => { [...el.querySelectorAll('.sn-overview-item')].find((b) => b.textContent.replace(/\s+/g, ' ').trim() === label).click(); });
+  await only('1 approved');
+  expect(states()).toEqual(['live']);
+  expect($('.sn-overview-item[aria-pressed="true"]').textContent.replace(/\s+/g, ' ').trim()).toBe('1 approved');
+  await only('1 approved');
+  expect(states()).toHaveLength(5);
+  await only('1 in review');
+  expect(states()).toEqual(['in_review']);
+  await only('All 5');
+  expect(states()).toHaveLength(5);
+});
+
+test('a draft with no cover photo can’t be sent from the dashboard: the row says so and opens the editor', async () => {
+  getMyHost.mockResolvedValue(built());
+  const S = 'c0c0c0c0-0000-4000-8000-000000000001';
+  listMyGatherings.mockResolvedValue([
+    event({ id: id(41), title: 'Clay hour', status: 'draft', image_path: null }),
+    event({ id: id(42), title: 'Breathwork', status: 'draft' }),
+    ...[7, 14].map((d, i) => event({ id: id(43 + i), title: 'Yin', status: 'draft', image_path: null, series_id: S, starts_at: at(d), ends_at: at(d, 1) })),
+  ]);
+  await open();
+  const bare = rowOf('Clay hour');
+  expect(bare.querySelector('.sn-hrow-state').textContent).toBe('Add a cover photo to send it for review');
+  expect([...bare.querySelectorAll('button')].some((b) => b.textContent === 'Send for review')).toBe(false);
+  expect([...bare.querySelectorAll('a')].find((a) => a.textContent === 'Add a cover photo').getAttribute('href')).toBe(`/sanctuary/host/edit/${id(41)}`);
+  // with a cover, the button is there as before
+  expect([...rowOf('Breathwork').querySelectorAll('button')].some((b) => b.textContent === 'Send for review')).toBe(true);
+  // a weekly class: its dates share their photos, so "this and later dates" adds the cover to them all
+  expect(byText('button', 'Send all for review')).toBeUndefined();
+  expect([...el.querySelectorAll('a')].filter((a) => a.textContent === 'Add a cover photo').map((a) => a.getAttribute('href')))
+    .toContain(`/sanctuary/host/edit/${id(43)}`);
 });
 
 test('a weekly class says where its dates stand without being opened; “next” skips a cancelled date', async () => {
@@ -291,23 +347,29 @@ test('a weekly class says where its dates stand without being opened; “next”
     event({ id: id(13), series_id: s, title: 'Yin', starts_at: at(16), ends_at: at(16, 1) }),
   ]);
   await open();
-  const head = $('.sn-hseries > .sn-hrow');
-  expect([...head.querySelectorAll('.sn-status')].map((c) => c.textContent)).toEqual(['2 approved', '1 cancelled']);
+  const head = $('.sn-hcard.is-series');
+  expect([...head.querySelectorAll('.sn-hcard-band .sn-status')].map((c) => c.textContent)).toEqual(['2 approved', '1 cancelled']);
   expect(head.className).toContain('st-live');
   // its dates are edited from the first one still to come, not the cancelled one
   expect(byText('a', 'Edit dates and details').getAttribute('href')).toBe(`/sanctuary/host/edit/${id(12)}`);
   expect(head.querySelector('.sn-row-meta').textContent).toBe(`3 dates · next ${formatWhen(nextOn.starts_at, nextOn.ends_at)} · 0 reserved`);
-  expect(parts()).toEqual(['Approved']);
+  // one card for the class, its next date's postcard, "and 2 more dates"
+  expect(head.querySelector('.evc-meta').textContent).toContain('and 2 more dates');
+  expect(states()).toEqual(['live']);
+  // its dates open beside it, each its own row
+  await act(async () => { byText('button', 'Show dates').click(); });
+  expect(head.className).toContain('is-open');
+  expect(head.querySelectorAll('.sn-hcard-dates .sn-hrow.nested')).toHaveLength(3);
 });
 
 test('waiting when its date came: it says so, and offers a new date instead of waiting forever', async () => {
   getMyHost.mockResolvedValue(built());
   listMyGatherings.mockResolvedValue([event({ id: id(21), title: 'Full moon circle', status: 'in_review', starts_at: at(-2), ends_at: at(-2, 2) })]);
   await open();
-  expect(parts()).toEqual(['Date passed']);
+  expect(states()).toEqual(['expired']);
   const r = rowOf('Full moon circle');
   expect(r.querySelector('.sn-status').textContent).toBe('Date passed');
-  expect(r.querySelector('.sn-hrow-state').textContent).toBe('Its date came before our team could approve it.');
+  expect(r.querySelector('.sn-hrow-state').textContent).toBe('Its date came before the Conscious team could approve it.');
   expect(byText('a', 'Change the date').getAttribute('href')).toBe(`/sanctuary/host/edit/${id(21)}`);
 });
 
@@ -335,7 +397,65 @@ test('Change the date opens the editor on an event whose date came, and a new da
   }
 });
 
-test('Past is date by date, no parts: what was held, and what was called off', async () => {
+// ── how long an event can run, and sending it in good time ──────────────────
+
+test('the editor says how long an event can run before that is ever an error, and its date pickers stop there', async () => {
+  Element.prototype.scrollIntoView = jest.fn();
+  getMyHost.mockResolvedValue(built());
+  await open('/sanctuary/host/new');
+  expect(text('.sn-when-limit')).toBe('One event can run up to 14 days — make it multi-day for longer. For something every week, choose Weekly below.');
+
+  const first = ymd(10);
+  await type(el.querySelector('#sn-e-date'), first);
+  await act(async () => { byText('button', 'Make it multi-day').click(); });
+  expect(text('.sn-when-limit')).toBe('Up to 14 days from start to end.');
+  expect($('#sn-e-enddate').getAttribute('max')).toBe(addDays(first, 14));
+
+  await act(async () => { byText('button', 'Weekly').click(); });
+  expect(text('label[for="sn-e-until"] .sn-hint')).toBe('Up to 26 weeks after the first date — 26 dates at most.');
+  expect($('#sn-e-until').getAttribute('max')).toBe(addDays(first, 26 * 7));
+});
+
+test('a draft close to its date is nudged to go for review, on its row and in the editor; one further off is not', async () => {
+  Element.prototype.scrollIntoView = jest.fn();
+  getMyHost.mockResolvedValue(built());
+  const soon = event({ id: id(51), title: 'Clay morning', status: 'draft', starts_at: istToIso(ymd(1), '10:00'), ends_at: istToIso(ymd(1), '12:00') });
+  const later = event({ id: id(52), title: 'Far off', status: 'draft', starts_at: at(30), ends_at: at(30, 1) });
+  listMyGatherings.mockResolvedValue([soon, later]);
+  await open();
+  expect(rowOf('Clay morning').querySelector('.sn-hrow-state').textContent).toBe('Starts tomorrow — send it soon so there’s time to approve it');
+  expect(rowOf('Far off').querySelector('.sn-hrow-state')).toBeNull();
+  act(() => root.unmount()); root = null;
+
+  getMyGathering.mockResolvedValue(soon);
+  await open(`/sanctuary/host/edit/${soon.id}`);
+  expect(text('.sn-side-soon')).toBe('It starts tomorrow. Send it now so the Conscious team has time to approve it.');
+  expect(text('.sn-side-note')).toContain('so send it well before the day');
+  act(() => root.unmount()); root = null;
+
+  getMyGathering.mockResolvedValue(later);
+  await open(`/sanctuary/host/edit/${later.id}`);
+  expect($('.sn-side-soon')).toBeNull();
+});
+
+test('a card’s places are what its bookings leave (the table has no seats_left); a draft with no cover keeps the card’s shape', async () => {
+  getMyHost.mockResolvedValue(built());
+  listMyGatherings.mockResolvedValue([
+    event({ id: id(61), title: 'Clay morning', capacity: 10 }),
+    event({ id: id(62), title: 'Bare draft', status: 'draft', image_path: null }),
+  ]);
+  listRsvps.mockResolvedValue([
+    { offering_id: id(61), status: 'confirmed', seats: 3 },
+    { offering_id: id(61), status: 'cancelled', seats: 5 },
+  ]);
+  await open();
+  expect(rowOf('Clay morning').querySelector('.evc-seats').textContent).toBe('7 places left');
+  expect(rowOf('Clay morning').querySelector('.sn-row-meta').textContent).toBe('3 of 10 reserved');
+  expect(rowOf('Bare draft').querySelector('.evc-slot').textContent).toBe('No cover photo yet');
+  expect(rowOf('Bare draft').querySelector('.evc').className).toContain('has-photo'); // lines up with the cards beside it
+});
+
+test('Past is date by date, as rows not cards: what was held, and what was called off', async () => {
   getMyHost.mockResolvedValue(built());
   listMyGatherings.mockResolvedValue([
     event({ id: id(41), title: 'Old Hatha', starts_at: at(-5), ends_at: at(-5, 1) }),
@@ -343,7 +463,8 @@ test('Past is date by date, no parts: what was held, and what was called off', a
   ]);
   await open();
   await tab('Past');
-  expect(parts()).toEqual([]);
+  expect(el.querySelectorAll('.sn-hcard')).toHaveLength(0);
+  expect($('.sn-overview')).toBeNull(); // the counts are Upcoming's
   expect(rowOf('Old Hatha').querySelector('.sn-status').textContent).toBe('Held');
   expect(rowOf('Old Kirtan').querySelector('.sn-status').textContent).toBe('Cancelled');
 });
@@ -384,12 +505,12 @@ test('“Edit dates and details” opens with the class’s days and last date, 
   expect(el.textContent).not.toContain('unsaved changes');
 });
 
-test('adding Thursdays: new dates go to our team first; the rest keep their places', async () => {
+test('adding Thursdays: new dates go to the Conscious team first; the rest keep their places', async () => {
   Element.prototype.scrollIntoView = jest.fn();
   const rows = mondays();
   await editLater(rows);
   await act(async () => { day(4).click(); });
-  expect(preview()).toContain('new dates go to our team before they’re on the calendar');
+  expect(preview()).toContain('new dates go to the Conscious team before they’re on the calendar');
   expect(el.querySelectorAll('.sn-series-dates .sn-new')).toHaveLength(2);
   await act(async () => { byText('button', 'Save every later date').click(); });
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
@@ -400,7 +521,7 @@ test('adding Thursdays: new dates go to our team first; the rest keep their plac
   expect(added.map((r) => new Date(r.starts_at).getUTCDay())).toEqual([4, 4]);
   expect(updateSeries).toHaveBeenCalledTimes(1);
   expect(setGatheringStatus).not.toHaveBeenCalled();
-  expect(text('.sn-notice')).toContain('2 dates added — new dates go live once our team approves them.');
+  expect(text('.sn-notice')).toContain('2 dates added — new dates go live once the Conscious team approves them.');
 });
 
 test('an earlier last date takes live dates off — only after saying who’s booked, and it can’t be undone', async () => {
@@ -456,4 +577,220 @@ test('a real class — a cancelled week, a week moved to Tuesday — opens as it
   expect(setGatheringStatus).not.toHaveBeenCalled();
   expect(deleteDraft).not.toHaveBeenCalled();
   expect(listSeries).toHaveBeenCalledTimes(1); // opened once; no fresh diff for a details-only save
+});
+
+// ── an event's photos: several, the first is the cover ──────────────────────
+
+describe('the editor’s photos', () => {
+  const P = (n) => `${UID}/${n}.jpg`;
+  const thumbs = () => [...el.querySelectorAll('.sn-photos-item img')].map((i) => i.getAttribute('src').replace('https://img.test/', ''));
+  const itemOf = (n) => [...el.querySelectorAll('.sn-photos-item')].find((li) => li.querySelector('img').getAttribute('src').endsWith(`/${n}.jpg`));
+  const saved = () => saveGathering.mock.calls[saveGathering.mock.calls.length - 1][1];
+  const tick = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  const framer = () => el.querySelector('.sn-framer');
+  const press = async (label) => { await act(async () => { byText('.sn-framer button', label).click(); }); await tick(); };
+  /** Choose files; each opens the framing tool, and (unless `frame: false`) its framing is used as it comes. */
+  const pick = async (names, { frame = true } = {}) => {
+    const input = el.querySelector('.sn-photos input[type="file"]');
+    const files = names.map((n) => new File(['x'], n, { type: 'image/jpeg' }));
+    Object.defineProperty(input, 'files', { value: files, configurable: true });
+    await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })); });
+    await tick();
+    for (let i = 0; frame && i < names.length && framer(); i += 1) await press('Use this framing');
+  };
+  const save = async () => {
+    await act(async () => { byText('button', 'Save changes').click(); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  };
+  async function edit(over = {}) {
+    getMyHost.mockResolvedValue(built());
+    // waiting for review: its one save button is "Save changes"
+    const e = event({ status: 'in_review', image_path: null, ...over });
+    getMyGathering.mockResolvedValue(e);
+    saveGathering.mockResolvedValue(e);
+    listMyGatherings.mockResolvedValue([e]);
+    listRoomBusy.mockResolvedValue([]);
+    await open(`/sanctuary/host/edit/${e.id}`);
+    return e;
+  }
+  beforeEach(() => {
+    uploadImage.mockReset(); saveGathering.mockClear(); localStorage.clear();
+    const fp = jest.requireMock('./framePhoto');
+    fp.loadPhoto.mockImplementation(async () => ({ url: 'blob:photo', width: 1200, height: 900, image: {}, revoke: () => {} }));
+    fp.exportFrame.mockImplementation(async () => new File(['x'], 'photo.jpg', { type: 'image/jpeg' }));
+  });
+
+  test('an event opens with all its photos, the cover first and marked', async () => {
+    await edit({ image_path: P(1), gallery_paths: [P(2), P(3)] });
+    expect(thumbs()).toEqual([P(1), P(2), P(3)]);
+    expect(itemOf(1).querySelector('.sn-photos-tag').textContent).toBe('Cover');
+    expect(itemOf(2).querySelector('.sn-photos-tag')).toBeNull();
+    // the preview is the card visitors will see, with the photos to step through
+    expect(el.querySelectorAll('.sn-pv-card .evc-slide')).toHaveLength(3);
+  });
+
+  test('an event saved before photos could be several opens with its one', async () => {
+    await edit({ image_path: P(1) });
+    expect(thumbs()).toEqual([P(1)]);
+    await save();
+    expect(saved()).toMatchObject({ image_path: P(1), gallery_paths: [] });
+  });
+
+  test('choosing another cover, moving and removing: saved in that order, the first as the cover', async () => {
+    await edit({ image_path: P(1), gallery_paths: [P(2), P(3)] });
+    await act(async () => { [...itemOf(3).querySelectorAll('button')].find((b) => b.textContent === 'Make cover').click(); });
+    expect(thumbs()).toEqual([P(3), P(1), P(2)]);
+    await act(async () => { itemOf(2).querySelector('[aria-label="Move photo 3 earlier"]').click(); });
+    expect(thumbs()).toEqual([P(3), P(2), P(1)]);
+    await act(async () => { itemOf(1).querySelector('[aria-label="Remove photo 3"]').click(); });
+    expect(thumbs()).toEqual([P(3), P(2)]);
+    await save();
+    expect(saved()).toMatchObject({ image_path: P(3), gallery_paths: [P(2)] });
+  });
+
+  test('several chosen at once upload one after another and join the list in order', async () => {
+    await edit({ image_path: P(1) });
+    uploadImage.mockResolvedValueOnce(P(2)).mockResolvedValueOnce(P(3));
+    await pick(['two.jpg', 'three.jpg']);
+    expect(uploadImage).toHaveBeenCalledTimes(2);
+    expect(thumbs()).toEqual([P(1), P(2), P(3)]);
+    await save();
+    expect(saved()).toMatchObject({ image_path: P(1), gallery_paths: [P(2), P(3)] });
+  });
+
+  test('one that fails to upload says so in the tool, to try again or skip; the others still land', async () => {
+    await edit();
+    uploadImage.mockRejectedValueOnce(new Error('That photo didn’t upload.')).mockResolvedValueOnce(P(2));
+    await pick(['one.jpg', 'two.jpg'], { frame: false });
+    expect(text('#sn-framer-h')).toBe('Frame photo 1 of 2');
+    await press('Use this framing');
+    expect(text('.sn-framer .sn-failure')).toBe('That photo didn’t upload.');
+    expect(text('#sn-framer-h')).toBe('Frame photo 1 of 2');
+    await press('Skip this one');
+    expect(text('#sn-framer-h')).toBe('Frame photo 2 of 2');
+    await press('Use this framing');
+    expect(framer()).toBeNull();
+    expect(thumbs()).toEqual([P(2)]);
+  });
+
+  test('every photo is framed to 4:5 before it uploads: the framed copy is what’s saved', async () => {
+    const { exportFrame } = jest.requireMock('./framePhoto');
+    await edit();
+    await pick(['wide.jpg'], { frame: false });
+    expect(text('#sn-framer-h')).toBe('Frame your photo');
+    expect(uploadImage).not.toHaveBeenCalled();
+    uploadImage.mockResolvedValueOnce(P(1));
+    await press('Use this framing');
+    // a 1200 × 900 photo, untouched: the middle 720 × 900 of it, kept at its own pixels (never blown up)
+    const [, rect, size] = exportFrame.mock.calls[0];
+    expect(rect).toEqual({ sx: 240, sy: 0, sw: 720, sh: 900 });
+    expect(size).toEqual({ width: 720, height: 900 });
+    expect(uploadImage.mock.calls[0][1].name).toBe('photo.jpg');
+    expect(thumbs()).toEqual([P(1)]);
+  });
+
+  test('Cancel adds nothing; a file that isn’t a photo, or too big, never opens the tool', async () => {
+    await edit();
+    await pick(['one.jpg'], { frame: false });
+    await press('Cancel');
+    expect(framer()).toBeNull();
+    expect(uploadImage).not.toHaveBeenCalled();
+    const input = el.querySelector('.sn-photos input[type="file"]');
+    const big = new File(['x'], 'big.jpg', { type: 'image/jpeg' });
+    Object.defineProperty(big, 'size', { value: 21 * 1024 * 1024 });
+    Object.defineProperty(input, 'files', { value: [new File(['x'], 'a.gif', { type: 'image/gif' }), big], configurable: true });
+    await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })); });
+    expect(framer()).toBeNull();
+    expect(text('.sn-failure')).toBe('Photos up to 20 MB, please.');
+  });
+
+  test('Reframe: a photo already added goes back in the tool, and the new copy takes its place', async () => {
+    await edit({ image_path: P(1), gallery_paths: [P(2)] });
+    await act(async () => { el.querySelector('[aria-label="Reframe photo 1"]').click(); });
+    await tick();
+    const { loadPhoto } = jest.requireMock('./framePhoto');
+    expect(loadPhoto.mock.calls[loadPhoto.mock.calls.length - 1][0]).toEqual({ path: P(1) });
+    uploadImage.mockResolvedValueOnce(P(9));
+    await press('Use this framing');
+    expect(thumbs()).toEqual([P(9), P(2)]);
+    await save();
+    expect(saved()).toMatchObject({ image_path: P(9), gallery_paths: [P(2)] });
+  });
+
+  test('never more than eight: the rest are not uploaded, and the picker goes when it’s full', async () => {
+    await edit({ image_path: P(1), gallery_paths: [2, 3, 4, 5, 6, 7].map(P) });
+    uploadImage.mockResolvedValueOnce(P(8)).mockResolvedValueOnce(P(9));
+    await pick(['eight.jpg', 'nine.jpg']);
+    expect(uploadImage).toHaveBeenCalledTimes(1);
+    expect(thumbs()).toHaveLength(8);
+    expect(text('.sn-failure')).toContain('up to 8 photos');
+    expect(el.querySelector('.sn-photos input[type="file"]')).toBeNull();
+  });
+
+  test('an event in review can’t lose its cover: removing every photo is refused, and saying so points at the photos', async () => {
+    Element.prototype.scrollIntoView = jest.fn();
+    await edit({ image_path: P(1), gallery_paths: [P(2)] });
+    await act(async () => { itemOf(1).querySelector('[aria-label="Remove photo 1"]').click(); });
+    await act(async () => { itemOf(2).querySelector('[aria-label="Remove photo 1"]').click(); });
+    expect(thumbs()).toEqual([]);
+    expect(text('.sn-side-todo')).toBe('Add a cover photo to save your changes.');
+    await save();
+    expect(saveGathering).not.toHaveBeenCalled();
+    expect(text('#sn-e-photos-note')).toBe('Add a cover photo. Every event needs one to go on the calendar.');
+    expect(el.querySelector('#sn-e-photos').getAttribute('aria-invalid')).toBe('true');
+    expect(document.activeElement).toBe(el.querySelector('#sn-e-photos'));
+    expect(text('.sn-side-warn')).toBe('One field needs a look before this can be saved.');
+    // a photo added: the error goes, and it saves with that one as the cover
+    uploadImage.mockResolvedValueOnce(P(5));
+    await pick(['five.jpg']);
+    expect(el.querySelector('#sn-e-photos-note').className).toBe('sn-hint');
+    await save();
+    expect(saved()).toMatchObject({ image_path: P(5), gallery_paths: [] });
+  });
+
+  test('no photo yet: the step, the drop zone, the hint and the preview all say a cover is required', async () => {
+    await edit();
+    const note = () => el.querySelector('#sn-e-photos')?.closest('.sn-step').querySelector('.sn-step-note')
+      ?? el.querySelector('.sn-photos').closest('.sn-step').querySelector('.sn-step-note');
+    expect(note().textContent).toBe('A cover photo is required');
+    expect(text('.sn-photo-drop-h')).toBe('Add a cover photo');
+    expect(text('#sn-e-photos-note')).toContain('Every event needs a cover photo');
+    expect(text('.sn-pv-card .evc-slot')).toBe('Your cover photo goes here');
+    // the preview shows the carousel to come, and a line says what more photos do
+    expect(el.querySelector('.sn-pv-card .evc-arrow.is-ghost')).not.toBeNull();
+    expect(text('.sn-pv-cap')).toContain('Add more photos and people swipe through them');
+    // with one, the "required" note goes and the first is marked as the cover
+    uploadImage.mockResolvedValueOnce(P(1));
+    await pick(['one.jpg']);
+    expect(note()).toBeNull();
+    expect(itemOf(1).querySelector('.sn-photos-tag').textContent).toBe('Cover');
+    expect(el.querySelector('.sn-pv-card .evc-slot')).toBeNull();
+    uploadImage.mockResolvedValueOnce(P(2));
+    await pick(['two.jpg']);
+    expect(el.querySelector('.sn-pv-card .is-ghost')).toBeNull();
+    expect(el.querySelectorAll('.sn-pv-card button.evc-arrow')).toHaveLength(2);
+    expect(text('.sn-pv-cap')).toBe('The cover first, then people swipe or tap the arrows through all 2 photos. Try it here.');
+  });
+
+  test('a draft saves without a cover; sending it for review asks for one first', async () => {
+    Element.prototype.scrollIntoView = jest.fn();
+    await edit({ status: 'draft' });
+    expect(text('.sn-side-todo')).toBe('Add a cover photo before sending it for review.');
+    await act(async () => { byText('button', 'Send for review').click(); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+    expect(saveGathering).not.toHaveBeenCalled();
+    expect(text('#sn-e-photos-note')).toBe('Add a cover photo. Every event needs one to go on the calendar.');
+    await act(async () => { byText('button', 'Save draft').click(); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+    expect(saveGathering).toHaveBeenCalledTimes(1);
+    expect(saved()).toMatchObject({ status: 'draft', image_path: null });
+  });
+
+  test('before the photos migration: saved with the cover, and the organiser is told the rest weren’t kept', async () => {
+    const e = await edit({ image_path: P(1), gallery_paths: [P(2)] });
+    saveGathering.mockImplementation(async (_host, _row, _id, opts) => { opts?.onPhotosLeftOut?.(); return e; });
+    await save();
+    expect(text('.sn-notice')).toContain('Only the first photo was saved');
+    saveGathering.mockReset();
+  });
 });

@@ -213,7 +213,9 @@ const Checkout = ({ isOpen, onClose, cartItems = [], onOrderComplete }) => {
                     maxLength={200}
                     className={`co-input ${errors.email ? 'error' : ''}`}
                   />
-                  {errors.email && <span className="co-error">{errors.email}</span>}
+                  {errors.email
+                    ? <span className="co-error">{errors.email}</span>
+                    : <p className="co-hint">Sign in with this email any time to see the order under Your account.</p>}
                 </div>
               )}
 

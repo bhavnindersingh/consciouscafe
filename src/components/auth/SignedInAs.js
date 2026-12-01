@@ -14,7 +14,7 @@ export default function SignedInAs({ email }) {
       <span className="acct-email-label">Email</span>
       <span className="acct-email-value">{email}</span>
       <span className="acct-email-note">
-        From your account, so this shows under Your account.{' '}
+        You’re signed in, so this shows under Your account.{' '}
         <button type="button" className="acct-email-out" onClick={() => signOut()}>Not you? Sign out</button>
       </span>
     </div>

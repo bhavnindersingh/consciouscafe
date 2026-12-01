@@ -1,5 +1,5 @@
 import {
-  istToIso, isoToIstParts, formatDay, formatClock, formatWhen, formatTimes, formatLongDay, formatWhenLong, dateBlock, monthLabel, groupByMonth,
+  istToIso, isoToIstParts, formatDay, formatClock, formatWhen, formatTimes, formatLongDay, formatWhenLong, whenParts, dateBlock, monthLabel, groupByMonth,
   kindLabel, filterByKind, priceLabel, seatsLabel, isFull, rsvpState, normalisePhone,
   validateRsvp, validateOffering, emptyOfferingForm, offeringToForm, duplicateForm,
   splitHostOfferings, seatsTaken, rsvpErrorMessage, googleCalendarUrl, isUuid, canPublish,
@@ -8,8 +8,10 @@ import {
   durationMinutes, durationLabel, parseVideoLink, safeHttpsLink, elsewhere, mapsUrl, collapseSeries, groupHostSeries, istToday, shiftMonth, monthTitle, monthGrid, byDay,
   inHouse, withWhere, looksLikeSanctuary, roomWindow, roomClashes, roomTakenMessage,
   notYetPublic, profileGaps, listWords, hostEventState, hostStateCounts, seriesChange,
+  eventPhotos, formPhotos, withPhotos, movePhoto, coverPhoto, hasCover, COVER_NEEDED,
+  coverScale, clampPan, cropRect, framedSize, reviewSoon,
 } from './sanctuary';
-import { OFFERING_KINDS, RSVP_ERROR_COPY, HOST_AUTH_COPY } from '../constants/sanctuary';
+import { OFFERING_KINDS, RSVP_ERROR_COPY, HOST_AUTH_COPY, LIMITS } from '../constants/sanctuary';
 
 // 7:00 am IST on Tue 10 Nov 2026 = 01:30 UTC
 const SEVEN_IST = '2026-11-10T01:30:00.000Z';
@@ -67,6 +69,18 @@ describe('labels', () => {
     expect(formatWhenLong('2026-12-04T05:30:00Z', '2026-12-06T14:30:00Z')).toBe('Friday 4 December, 11 am – Sunday 6 December, 8 pm');
     expect(formatWhenLong(SEVEN_IST, 'nonsense')).toBe('Tuesday 10 November, 7 am');
     expect(formatWhenLong('nonsense', SEVEN_IST)).toBe('');
+  });
+
+  test('whenParts: the event page’s When in two lines — the day, then the time and how long', () => {
+    expect(whenParts(SEVEN_IST, '2026-11-10T02:45:00Z')).toEqual({ day: 'Tuesday 10 November', time: '7 – 8:15 am · 1 h 15 min' });
+    expect(whenParts('2026-11-10T05:30:00Z', '2026-11-10T07:30:00Z')).toEqual({ day: 'Tuesday 10 November', time: '11 am – 1 pm · 2 hours' });
+    // past midnight but under a day: still the day it starts
+    expect(whenParts('2026-12-31T16:30:00Z', '2026-12-31T19:30:00Z')).toEqual({ day: 'Thursday 31 December', time: '10 pm – Fri 1 Jan, 1 am · 3 hours' });
+    // over days: the days span, and when it starts and ends
+    expect(whenParts('2026-12-04T05:30:00Z', '2026-12-06T14:30:00Z')).toEqual({ day: 'Friday 4 – Sunday 6 December', time: 'Starts 11 am, ends 8 pm · 3 days' });
+    expect(whenParts('2026-11-30T04:30:00Z', '2026-12-02T11:30:00Z')).toEqual({ day: 'Monday 30 November – Wednesday 2 December', time: 'Starts 10 am, ends 5 pm · 3 days' });
+    expect(whenParts(SEVEN_IST, 'nonsense')).toEqual({ day: 'Tuesday 10 November', time: '7 am' });
+    expect(whenParts('nonsense', SEVEN_IST)).toEqual({ day: '', time: '' });
   });
 
   test('date tile and month heading use IST, not UTC', () => {
@@ -176,9 +190,24 @@ describe('validateOffering', () => {
     expect(value).toEqual({
       kind: 'class', title: 'Morning Hatha', description: null,
       starts_at: SEVEN_IST, ends_at: '2026-11-10T02:45:00.000Z',
-      at_sanctuary: true, location: 'Conscious Sanctuary, Auroville Road', price_inr: null, capacity: 12, image_path: null,
+      at_sanctuary: true, location: 'Conscious Sanctuary, Auroville Road', price_inr: null, capacity: 12, image_path: null, gallery_paths: [],
       video_url: null, video_path: null,
     });
+  });
+
+  test('a cover photo: only asked for when it goes to review or is already there — a draft saves without', () => {
+    expect(validateOffering(good).errors.photos).toBeUndefined();
+    expect(validateOffering(good, { needCover: true }).errors).toEqual({ photos: COVER_NEEDED });
+    const withCover = { ...good, imagePaths: ['u/1.jpg'] };
+    expect(validateOffering(withCover, { needCover: true }).errors).toEqual({});
+    expect(validateOffering(withCover, { needCover: true }).value.image_path).toBe('u/1.jpg');
+  });
+
+  test('hasCover: the first of its photos — the cover, or (a row from before) the first of the rest', () => {
+    expect(hasCover({ image_path: 'u/1.jpg' })).toBe(true);
+    expect(hasCover({ image_path: null, gallery_paths: ['u/2.jpg'] })).toBe(true);
+    expect(hasCover({ image_path: null, gallery_paths: [] })).toBe(false);
+    expect(hasCover({ image_path: '  ' })).toBe(false);
   });
 
   test('outside the Sanctuary it needs a place — and not the Sanctuary typed in', () => {
@@ -222,6 +251,22 @@ describe('validateOffering', () => {
   test('kind and title', () => {
     expect(validateOffering({ ...good, kind: 'retreat' }).errors.kind).toBeTruthy();
     expect(validateOffering({ ...good, title: 'Yo' }).errors.title).toBeTruthy();
+  });
+});
+
+describe('reviewSoon — how close a not-yet-sent event is, in Auroville days', () => {
+  const NOON = Date.parse('2026-12-01T06:30:00Z'); // 12 noon IST, Tue 1 Dec
+  test('today, tomorrow, a few days — and nothing further off, or once it has started', () => {
+    expect(reviewSoon('2026-12-01T12:30:00Z', NOON)).toBe('today'); // 6 pm
+    expect(reviewSoon('2026-12-02T03:30:00Z', NOON)).toBe('tomorrow');
+    expect(reviewSoon('2026-12-04T03:30:00Z', NOON)).toBe('in 3 days');
+    expect(reviewSoon('2026-12-05T03:30:00Z', NOON)).toBeNull(); // 4 days: no nudge
+    expect(reviewSoon('2026-12-01T05:30:00Z', NOON)).toBeNull(); // started an hour ago
+    expect(reviewSoon('nonsense', NOON)).toBeNull();
+  });
+  test('days are Auroville days, not UTC ones', () => {
+    // 11:30 pm IST on 1 Dec; 12:30 am IST on 2 Dec is the same UTC day but tomorrow here
+    expect(reviewSoon('2026-12-01T19:00:00Z', Date.parse('2026-12-01T18:00:00Z'))).toBe('tomorrow');
   });
 });
 
@@ -349,7 +394,7 @@ describe('forms from saved rows', () => {
   test('offeringToForm reads IST and leaves endDate blank for a same-day one', () => {
     expect(offeringToForm(row)).toEqual({
       kind: 'workshop', title: 'Clay', description: 'Hands in the earth', startDate: '2026-11-14', startTime: '10:00',
-      endDate: '', endTime: '16:00', where: 'outside', location: 'The shala', price: '2500', capacity: '8', imagePath: 'u/1.jpg',
+      endDate: '', endTime: '16:00', where: 'outside', location: 'The shala', price: '2500', capacity: '8', imagePaths: ['u/1.jpg'],
       videoMode: 'link', videoUrl: '', videoPath: null,
     });
   });
@@ -527,6 +572,8 @@ describe('weekly series', () => {
     expect(repeatLabel([2])).toBe('Every Tue');
     expect(repeatLabel([4, 2])).toBe('Every Tue & Thu');
     expect(repeatLabel([1, 3, 5])).toBe('Every Mon, Wed & Fri');
+    expect(repeatLabel([1], { long: true })).toBe('Every Monday');
+    expect(repeatLabel([4, 2], { long: true })).toBe('Every Tuesday & Thursday');
     expect(repeatLabel([0, 1, 2, 3, 4, 5, 6])).toBe('Every day');
   });
 
@@ -723,5 +770,113 @@ describe('changing a weekly class’s later dates', () => {
     expect(validateRepeat({ ...form, weekdays: [] }, { min: 1 }).errors.repeat).toBe('Pick at least one day.');
     expect(validateRepeat({ ...form, weekdays: [2] }, { min: 1 })).toEqual({ errors: { repeat: 'None of those days fall before the last date. Pick a later one.' }, dates: [] });
     expect(seriesSummary(['2026-11-23'])).toBe('1 date · Mon 23 Nov');
+  });
+});
+
+describe('an event’s photos', () => {
+  test('the cover first, then the others in the organiser’s order', () => {
+    expect(eventPhotos({ image_path: 'u/1.jpg', gallery_paths: ['u/2.jpg', 'u/3.jpg'] })).toEqual(['u/1.jpg', 'u/2.jpg', 'u/3.jpg']);
+  });
+
+  test('a row from before the migration has no gallery_paths: its cover alone', () => {
+    expect(eventPhotos({ image_path: 'u/1.jpg' })).toEqual(['u/1.jpg']);
+    expect(eventPhotos({ image_path: null })).toEqual([]);
+    expect(eventPhotos({ image_path: 'u/1.jpg', gallery_paths: null })).toEqual(['u/1.jpg']);
+    expect(eventPhotos(null)).toEqual([]);
+  });
+
+  test('other photos and no cover: the first of them leads; blanks and repeats are dropped', () => {
+    expect(eventPhotos({ image_path: null, gallery_paths: ['u/2.jpg', 'u/3.jpg'] })).toEqual(['u/2.jpg', 'u/3.jpg']);
+    expect(eventPhotos({ image_path: 'u/1.jpg', gallery_paths: ['', null, 'u/1.jpg', ' ', 'u/2.jpg'] })).toEqual(['u/1.jpg', 'u/2.jpg']);
+  });
+
+  test('never more than an event may carry', () => {
+    const many = Array.from({ length: 12 }, (_, i) => `u/${i}.jpg`);
+    expect(eventPhotos({ image_path: 'u/c.jpg', gallery_paths: many })).toHaveLength(LIMITS.eventPhotosMax);
+  });
+
+  test('the form keeps them in one list; saving splits it into the cover and the rest', () => {
+    const form = offeringToForm({
+      kind: 'event', title: 'Kirtan', starts_at: '2026-11-14T13:00:00Z', ends_at: '2026-11-14T15:00:00Z',
+      location: 'Conscious Sanctuary, Auroville Road', at_sanctuary: true, image_path: 'u/1.jpg', gallery_paths: ['u/2.jpg', 'u/3.jpg'],
+    });
+    expect(form.imagePaths).toEqual(['u/1.jpg', 'u/2.jpg', 'u/3.jpg']);
+    expect(validateOffering(form).value).toMatchObject({ image_path: 'u/1.jpg', gallery_paths: ['u/2.jpg', 'u/3.jpg'] });
+    // whichever is first is the cover
+    const swapped = { ...form, imagePaths: coverPhoto(form.imagePaths, 'u/3.jpg') };
+    expect(validateOffering(swapped).value).toMatchObject({ image_path: 'u/3.jpg', gallery_paths: ['u/1.jpg', 'u/2.jpg'] });
+    // none left: no cover, and an empty list — which clears the column
+    expect(validateOffering({ ...form, imagePaths: [] }).value).toMatchObject({ image_path: null, gallery_paths: [] });
+  });
+
+  test('a duplicate carries every photo', () => {
+    const o = {
+      kind: 'event', title: 'Kirtan', starts_at: '2026-11-14T13:00:00Z', ends_at: '2026-11-14T15:00:00Z',
+      location: 'Conscious Sanctuary, Auroville Road', at_sanctuary: true, image_path: 'u/1.jpg', gallery_paths: ['u/2.jpg'],
+    };
+    expect(duplicateForm(o).imagePaths).toEqual(['u/1.jpg', 'u/2.jpg']);
+  });
+
+  test('a draft kept from before an event could carry several still opens with its one photo', () => {
+    const old = { ...emptyOfferingForm(), title: 'Kirtan', imagePath: 'u/1.jpg' };
+    delete old.imagePaths;
+    expect(formPhotos(old)).toEqual(['u/1.jpg']);
+    const now = withPhotos(old);
+    expect(now.imagePaths).toEqual(['u/1.jpg']);
+    expect(now).not.toHaveProperty('imagePath');
+    expect(withPhotos({ ...old, imagePath: null }).imagePaths).toEqual([]);
+    // a form that already has the list is left as it is
+    const fresh = { ...emptyOfferingForm(), imagePaths: ['u/2.jpg'] };
+    expect(withPhotos(fresh)).toBe(fresh);
+    // and it saves as that one photo
+    expect(validateOffering({ ...old, startDate: '2026-11-10', startTime: '07:00', endTime: '08:15' }).value)
+      .toMatchObject({ image_path: 'u/1.jpg', gallery_paths: [] });
+  });
+
+  test('moving a photo earlier or later, and choosing the cover', () => {
+    const p = ['a', 'b', 'c'];
+    expect(movePhoto(p, 'b', -1)).toEqual(['b', 'a', 'c']);
+    expect(movePhoto(p, 'b', 1)).toEqual(['a', 'c', 'b']);
+    expect(movePhoto(p, 'a', -1)).toBe(p);   // already first
+    expect(movePhoto(p, 'c', 1)).toBe(p);    // already last
+    expect(movePhoto(p, 'x', 1)).toBe(p);
+    expect(coverPhoto(p, 'c')).toEqual(['c', 'a', 'b']);
+    expect(coverPhoto(p, 'x')).toBe(p);
+  });
+});
+
+describe('the framing tool’s geometry: every photo cut to 4:5, always covering the frame', () => {
+  const frame = { w: 400, h: 500 };
+  const wide = { w: 3000, h: 2000 };   // a landscape photo
+  const tall = { w: 1080, h: 1920 };   // a phone story
+
+  test('at zoom 1 the photo just covers the frame — its short side fills it', () => {
+    expect(coverScale(wide, frame)).toBe(0.25);     // 2000 × 0.25 = 500 high, 750 wide
+    expect(coverScale(tall, frame)).toBeCloseTo(400 / 1080);
+  });
+
+  test('it can’t be moved past an edge: no empty band, however far it’s dragged', () => {
+    // 750 wide in a 400 frame: 175 either way; no room up or down
+    expect(clampPan(wide, frame, 1, 999, -40)).toEqual({ x: 175, y: 0 });
+    expect(clampPan(wide, frame, 1, -999, 0)).toEqual({ x: -175, y: 0 });
+    // zoomed 2×: 1500 × 1000, so 550 sideways and 250 up and down
+    expect(clampPan(wide, frame, 2, 999, 999)).toEqual({ x: 550, y: 250 });
+    // below 1 counts as 1
+    expect(clampPan(wide, frame, 0.5, 999, 0)).toEqual({ x: 175, y: 0 });
+  });
+
+  test('the part cut out, in the photo’s own pixels: centred, moved, zoomed', () => {
+    expect(cropRect(wide, frame, 1, 0, 0)).toEqual({ sx: 700, sy: 0, sw: 1600, sh: 2000 });
+    // moved right by its whole room: the photo's left edge is in the frame
+    expect(cropRect(wide, frame, 1, 175, 0)).toEqual({ sx: 0, sy: 0, sw: 1600, sh: 2000 });
+    // zoomed 2×: half as much of it, still 4:5
+    const z = cropRect(wide, frame, 2, 0, 0);
+    expect(z).toEqual({ sx: 1100, sy: 500, sw: 800, sh: 1000 });
+    expect(z.sw / z.sh).toBeCloseTo(4 / 5);
+  });
+
+  test('saved at 1080 × 1350 at most, and never blown up past the photo’s own pixels', () => {
+    expect(framedSize({ sw: 1600, sh: 2000 })).toEqual({ width: 1080, height: 1350 });
+    expect(framedSize({ sw: 720, sh: 900 })).toEqual({ width: 720, height: 900 });
   });
 });
