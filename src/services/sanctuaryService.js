@@ -114,7 +114,7 @@ const missingColumn = (e) => /PGRST204|42703/.test(`${e?.code || ''}`) || /colum
  * migration is applied the request is sent without it (it still reaches us,
  * with their name, email, phone and link) — never written into bio instead.
  */
-export async function requestToHost(userId, { displayName, phone, link, intro }) {
+export async function requestToHost(userId, { displayName, phone, link, intro, agreementVersion }) {
   const row = {
     user_id: userId,
     display_name: displayName,
@@ -122,12 +122,20 @@ export async function requestToHost(userId, { displayName, phone, link, intro })
     link: link || null,
     intro: intro || null,
   };
-  const first = await supabase.from('sanctuary_hosts').insert(row).select('*').single();
-  if (first.error && missingColumn(first.error)) {
-    const { intro: _left, ...without } = row;
-    return unwrap(await supabase.from('sanctuary_hosts').insert(without).select('*').single());
+  // The facilitator agreement they agreed to in the pop-up (POS 20261212100000;
+  // the database stamps the time, never the phone's clock).
+  if (agreementVersion) row.agreement_version = agreementVersion;
+  // A column the database doesn't have yet: go again without the newest first
+  // (agreement_version), then without intro — the request itself always lands.
+  const { agreement_version: _a, ...noAgreement } = row;
+  const { intro: _i, ...bare } = noAgreement;
+  const tries = row.agreement_version ? [row, noAgreement, bare] : [row, bare];
+  let res;
+  for (const r of tries) {
+    res = await supabase.from('sanctuary_hosts').insert(r).select('*').single();
+    if (!res.error || !missingColumn(res.error)) break;
   }
-  return unwrap(first);
+  return unwrap(res);
 }
 
 /**

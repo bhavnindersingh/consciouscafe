@@ -432,7 +432,7 @@ button { font-family: inherit; cursor: pointer; }
 /* bottom bar */
 .footer-bottom { max-width: 1500px; margin: clamp(40px,6vh,72px) auto 0; padding-top: 26px; border-top: 1px solid rgba(255,255,255,.16);
   display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px 28px; font-family: var(--ui); font-size: 14px; letter-spacing: 0; color: rgba(255,255,255,.5); }
-.footer-bottom .ft-legal { display: flex; align-items: center; gap: 12px; }
+.footer-bottom .ft-legal { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .footer-bottom .ft-legal a { margin-bottom: 0; font-family: var(--ui); font-size: 14px; letter-spacing: 0; color: rgba(255,255,255,.5); }
 .footer-bottom .ft-legal span { color: rgba(255,255,255,.3); }
 
@@ -1020,6 +1020,12 @@ button { font-family: inherit; cursor: pointer; }
   color: var(--ink-soft);
 }
 .legal-note strong { color: var(--ink); }
+.legal-note a {
+  color: var(--forest);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
 
 /* --- body grid: sticky contents + reading column --- */
 .legal-body {

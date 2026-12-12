@@ -25,6 +25,8 @@ import OrganiserPageEditor from './OrganiserPageEditor';
 import SignInCard, { notOpenYet } from './SignInCard';
 import EventCard from './EventCard';
 import PhotoFramer from './PhotoFramer';
+import AgreementDialog from './AgreementDialog';
+import { FACILITATOR_AGREEMENT } from '../../data/facilitatorAgreement';
 import './sanctuary.css';
 
 
@@ -88,7 +90,7 @@ function SignIn() {
 
       <ol className="sn-signin-steps" aria-label="How it works for a new organiser">
         <li><span><strong>Sign in</strong> with Google or your email.</span></li>
-        <li><span><strong>Introduce yourself</strong> to the Conscious team — who you are and what you’d like to hold. We read every introduction and reply personally.</span></li>
+        <li><span><strong>Introduce yourself</strong> to the Conscious team — who you are and what you’d like to hold — and agree to our <Link to="/facilitator-agreement">facilitator agreement</Link>. We read every introduction and reply personally.</span></li>
         <li><span><strong>Hear from us.</strong> Then build your profile and send your events. The Conscious team looks at each event before it goes live, so send yours well before the day.</span></li>
       </ol>
 
@@ -96,7 +98,7 @@ function SignIn() {
         sub="New, or already organising with us — it’s the same way in."
         returnPath="/sanctuary/host"
         unavailable="Organiser sign-in opens very soon. Until then, message us on WhatsApp and we’ll set you up."
-        fine="We only use your name and email to know who you are. You never need an account to book or order."
+        fine="Already book or order with us? It’s the same sign-in, and your bookings stay under Your account. Signing in alone doesn’t make you an organiser."
       />
     </div>
   );
@@ -120,21 +122,37 @@ const INTRO_FIELD_ID = { displayName: 'sn-h-name', intro: 'sn-h-intro', link: 's
  * Introduce yourself — a note to the Conscious team, not a profile. It goes to the
  * owners (Mise OS → Sanctuary → Requests, and their inbox) and is never shown
  * on the site; the profile is built after we've said yes.
+ *
+ * Sending it opens the facilitator agreement (AgreementDialog) once the form is
+ * right; only "Agree and continue" sends, with the agreement's version. Going
+ * back keeps everything typed. Every sign-up passes through it.
  */
-function IntroForm({ initialName, onSubmit }) {
+function IntroForm({ initialName, email, onSubmit }) {
   const [form, setForm] = useState({ displayName: initialName || '', intro: '', link: '', phone: '' });
   const [failure, setFailure] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [agreeing, setAgreeing] = useState(null); // the checked introduction, while the agreement is open
+  const sendRef = useRef(null); // where focus goes back to when the agreement closes
+  const closeAgreement = useCallback(() => setAgreeing(null), []);
   const { errors, blur, clear, all } = useFieldErrors(validateIntro, form);
   const set = (k) => (e) => { setForm((f) => ({ ...f, [k]: e.target.value })); clear(k); };
 
-  const submit = async (e) => {
+  const submit = (e) => {
     e.preventDefault();
     const { errors: errs, value: v } = all();
     const first = Object.keys(INTRO_FIELD_ID).find((k) => errs[k]);
     if (first) { document.getElementById(INTRO_FIELD_ID[first])?.focus(); return; }
-    setBusy(true); setFailure(null);
-    try { await onSubmit(v); } catch (err) { setFailure(err.message || 'That didn’t send. Please try again.'); setBusy(false); }
+    setFailure(null);
+    setAgreeing(v);
+  };
+
+  const agree = async () => {
+    setBusy(true);
+    try { await onSubmit({ ...agreeing, agreementVersion: FACILITATOR_AGREEMENT.version }); } catch (err) {
+      setFailure(err.message || 'That didn’t send. Please try again.');
+      setBusy(false);
+      setAgreeing(null);
+    }
   };
 
   return (
@@ -151,8 +169,15 @@ function IntroForm({ initialName, onSubmit }) {
       <Field label="Phone (optional)" error={errors.phone} hint="In case we’d like to call. Never shown on the site." htmlFor="sn-h-phone">
         <input id="sn-h-phone" type="tel" value={form.phone} onChange={set('phone')} onBlur={blur('phone')} maxLength={LIMITS.hostPhoneMax} autoComplete="tel" />
       </Field>
+      <p className="sn-hint sn-agree-note">
+        Before it’s sent, you’ll read and agree to our{' '}
+        <a href="/facilitator-agreement" target="_blank" rel="noopener noreferrer">facilitator agreement<span className="sr-only"> (opens in a new tab)</span></a>.
+      </p>
       {failure && <p className="sn-failure" role="alert">{failure}</p>}
-      <button type="submit" className="btn forest sn-submit" disabled={busy}>{busy ? 'Sending…' : 'Send my introduction'}</button>
+      <button type="submit" ref={sendRef} className="btn forest sn-submit" disabled={busy}>{busy ? 'Sending…' : 'Send my introduction'}</button>
+      {agreeing && (
+        <AgreementDialog name={agreeing.displayName} email={email} busy={busy} onAgree={agree} onClose={closeAgreement} returnRef={sendRef} />
+      )}
     </form>
   );
 }
@@ -1911,6 +1936,9 @@ const HostPage = () => {
     );
   } else if (host === undefined) body = <Spinner />;
   else if (host === null) {
+    // Signed in but not an organiser: most people signed in are guests, here for
+    // their bookings and orders. Asking to organise is a separate, optional
+    // request — said before the form, with the way back to their account.
     const meta = user.user_metadata || {};
     body = (
       <div className="sn-gate">
@@ -1920,16 +1948,21 @@ const HostPage = () => {
           A note to the Conscious team: who you are, and what you’d like to hold. Only the Conscious team reads it — your profile, the page
           people see, comes after we’ve said yes.
         </p>
+        <div className="sn-gate-note">
+          <p>
+            This is only for people who’d like to hold classes, workshops or events. Your account — your bookings and
+            orders — stays just as it is, and nothing is sent until you agree to our facilitator agreement.
+          </p>
+          <p>Only here for your bookings? <Link className="sn-act" to="/account">Go to your account</Link></p>
+        </div>
         <IntroForm
           initialName={meta.full_name || meta.name || ''}
+          email={user.email}
           onSubmit={async (v) => { setHost(await requestToHost(user.id, v)); refreshHost?.(); }}
         />
         <p className="sn-gate-who">
           Signed in as <strong>{user.email}</strong>
           <button className="sn-act" onClick={out}>Not you? Sign out</button>
-        </p>
-        <p className="sn-gate-who">
-          Only here for your bookings? <Link className="sn-act" to="/account">Your account</Link>
         </p>
       </div>
     );

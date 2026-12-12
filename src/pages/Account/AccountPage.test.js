@@ -120,6 +120,10 @@ test('organisers get their events; everyone else a quiet invitation', async () =
   await mount(ASHA);
   expect(el.querySelector('.ac-org')).toBeNull();
   expect(el.querySelector('.ac-org-quiet a').textContent).toBe('Organise with us');
+  // a guest's account is only theirs: no organiser steps, no agreement, nothing to agree to
+  expect(el.querySelector('[role="dialog"]')).toBeNull();
+  expect(el.querySelector('.sn-join, .sn-intro-form')).toBeNull();
+  expect(el.textContent).not.toMatch(/agreement|Facilitator/i);
 });
 
 test('order again: what’s still on the menu goes in the bag at today’s price; the rest is named', async () => {

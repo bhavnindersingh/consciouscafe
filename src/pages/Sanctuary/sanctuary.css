@@ -427,6 +427,11 @@
 .sn-join .is-now .sn-join-n { border-color: var(--ink); }
 .sn-intro-form { max-width: 600px; }
 .sn-intro-form textarea { min-height: 176px; }
+/* above the introduction form: it's an optional request, apart from their account
+   (bookings and orders), with the way back to it */
+.sn-gate-note { max-width: 600px; margin: -8px 0 32px; padding: 12px 16px; border-left: 2px solid var(--line); font-family: var(--ui); font-size: var(--fs-sm); line-height: 1.5; color: var(--ink-soft); }
+.sn-gate-note p { margin: 0; }
+.sn-gate-note p + p { margin-top: 8px; color: var(--ink-mute); }
 /* under the form: who's signed in, and the way out for someone in the wrong account */
 .sn-gate-who { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; margin: 0; font-family: var(--ui); font-size: var(--fs-sm); color: var(--ink-mute); }
 .sn-gate-who strong { font-weight: 500; color: var(--ink-soft); overflow-wrap: anywhere; }
@@ -481,6 +486,7 @@
 }
 .sn-signin-steps li::before { content: counter(step); font-family: var(--display); font-size: var(--fs-title); color: var(--forest); line-height: 1; }
 .sn-signin-steps strong { font-weight: 500; color: var(--ink); }
+.sn-signin-steps a { color: var(--forest); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
 /* the card: the same panel as an event's reserve box */
 .sn-signin-card { grid-area: card; border: 1px solid var(--line); background: var(--paper); padding: clamp(24px, 3vw, 40px); }
 .sn-signin-h { font-family: var(--display); font-weight: 400; font-size: var(--fs-title); line-height: 1.15; color: var(--ink); margin: 0; }
@@ -896,6 +902,24 @@ button.sn-cal-day { cursor: pointer;  }
 .sn-dialog-h { font-family: var(--display); font-weight: 400; font-size: 24px; line-height: 1.2; color: var(--ink); margin: 0 0 12px; overflow-wrap: anywhere; }
 .sn-dialog-b { font-family: var(--ui); font-size: 15px; line-height: 1.6; color: var(--ink-soft); margin: 0 0 20px; }
 .sn-dialog-acts { display: flex; justify-content: flex-end; gap: 12px; flex-wrap: wrap; }
+
+/* the facilitator agreement, before an introduction is sent (AgreementDialog.js):
+   only the heading, the signature line and the buttons are pinned; the rest
+   scrolls between hairlines, so the choice stays in sight on a short phone.
+   The dialog's own overflow is the floor if even that doesn't fit. */
+.sn-dialog.sn-agree { width: min(640px, 100%); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow-y: auto; display: flex; flex-direction: column; }
+.sn-agree .sn-dialog-h { flex: none; }
+.sn-agree-text { flex: 1 1 auto; min-height: 120px; overflow-y: auto; overscroll-behavior: contain; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 16px 8px 16px 0; font-family: var(--ui); }
+.sn-agree-text p { font-size: 15px; line-height: 1.6; color: var(--ink-soft); margin: 0 0 12px; max-width: 68ch; overflow-wrap: anywhere; }
+.sn-agree-text .sn-agree-lede { color: var(--ink); margin-bottom: 20px; }
+.sn-agree-title { font-family: var(--display); font-weight: 400; font-size: 20px; line-height: 1.3; color: var(--ink); margin: 0 0 4px; }
+.sn-agree-text h4 { font-family: var(--ui); font-size: 15px; font-weight: 600; line-height: 1.4; color: var(--ink); margin: 20px 0 8px; }
+.sn-agree-text .sn-agree-record { font-size: var(--fs-sm); line-height: 1.5; color: var(--ink-mute); margin: 20px 0 0; }
+.sn-agree-sign { flex: none; overflow-wrap: anywhere; font-family: var(--ui); font-size: var(--fs-sm); line-height: 1.5; color: var(--ink-soft); margin: 12px 0 16px; }
+.sn-agree-sign strong { font-weight: 500; color: var(--ink); }
+.sn-agree .sn-dialog-acts { flex: none; }
+.sn-agree-note { margin: 4px 0 0; }
+.sn-agree-note a { color: var(--forest); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
 
 /* ── the framing tool (PhotoFramer.js): a fixed 4:5 window over the photo, what
    falls outside it dimmed, thirds drawn on it; the view is sized from the

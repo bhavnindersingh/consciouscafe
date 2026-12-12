@@ -9,6 +9,7 @@ import {
 } from '../../services/sanctuaryService';
 import { useAuth } from '../../context/AuthContext';
 import { formatWhen, formatDay, istToIso, istToday, addDays, isoToIstParts, seriesMaxUntil } from '../../utils/sanctuary';
+import { FACILITATOR_AGREEMENT } from '../../data/facilitatorAgreement';
 
 jest.mock('../../services/sanctuaryService', () => ({
   getMyHost: jest.fn(),
@@ -103,6 +104,24 @@ test('signed in for the first time: introduce yourself — step two of three, na
   expect(text('.sn-gate-who')).toContain('asha@example.com');
 });
 
+test('signed in as a guest, not an organiser: asking to organise is optional and apart from their account', async () => {
+  getMyHost.mockResolvedValue(null);
+  await open();
+  // said before the form: who it's for, that their bookings account stays as it is, and the way back to it
+  const note = $('.sn-gate-note');
+  expect(note.compareDocumentPosition($('.sn-intro-form')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(text('.sn-gate-note')).toMatch(/only for people who’d like to hold classes, workshops or events/);
+  expect(text('.sn-gate-note')).toMatch(/Your account — your bookings and orders — stays just as it is/);
+  expect(text('.sn-gate-note')).toMatch(/nothing is sent until you agree/);
+  const back = byText('a', 'Go to your account');
+  expect(back.getAttribute('href')).toBe('/account');
+  // only one way back to the account on the page
+  expect([...el.querySelectorAll('a')].filter((a) => a.getAttribute('href') === '/account')).toHaveLength(1);
+  // opening the page asks nothing and sends nothing
+  expect($('[role="dialog"]')).toBeNull();
+  expect(requestToHost).not.toHaveBeenCalled();
+});
+
 test('sending it: the text goes to intro, not the public bio; then they see what they sent', async () => {
   getMyHost.mockResolvedValue(null);
   await open();
@@ -116,12 +135,75 @@ test('sending it: the text goes to intro, not the public bio; then they see what
   type($('#sn-h-intro'), intro);
   requestToHost.mockResolvedValue(row({ status: 'requested', intro }));
   await act(async () => { byText('button', 'Send my introduction').click(); });
-  expect(requestToHost).toHaveBeenCalledWith(UID, { displayName: 'Asha Rao', intro, link: '', phone: '' });
+  // the facilitator agreement comes first: nothing is sent until they agree
+  expect(requestToHost).not.toHaveBeenCalled();
+  expect($('[role="dialog"]').getAttribute('aria-modal')).toBe('true');
+  await act(async () => { byText('button', 'Agree and continue').click(); });
+  expect(requestToHost).toHaveBeenCalledWith(UID, { displayName: 'Asha Rao', intro, link: '', phone: '', agreementVersion: FACILITATOR_AGREEMENT.version });
   expect(requestToHost.mock.calls[0][1]).not.toHaveProperty('bio');
   expect(auth.refreshHost).toHaveBeenCalled();
   expect(text('h1')).toBe('Thank you, Asha. Your introduction is with us.');
   expect(text('.sn-join [aria-current="step"]')).toBe('3Hear from us');
   expect(text('.sn-yours-intro')).toBe(intro);
+});
+
+const INTRO = 'I hold sound baths and would love a monthly evening at the Sanctuary.';
+async function readyToSend() {
+  getMyHost.mockResolvedValue(null);
+  await open();
+  type($('#sn-h-intro'), INTRO);
+  await act(async () => { byText('button', 'Send my introduction').click(); });
+}
+
+test('the facilitator agreement: its whole text, who signs, and focus on the text — never on Agree', async () => {
+  // told before they press Send, with a link that doesn't lose what they typed
+  getMyHost.mockResolvedValue(null);
+  await open();
+  const note = $('.sn-agree-note a');
+  expect(note.getAttribute('href')).toBe('/facilitator-agreement');
+  expect(note.getAttribute('target')).toBe('_blank');
+  expect($('[role="dialog"]')).toBeNull();
+
+  type($('#sn-h-intro'), INTRO);
+  await act(async () => { byText('button', 'Send my introduction').click(); });
+  const dialog = $('[role="dialog"]');
+  expect(text('#sn-agree-h')).toBe('Facilitator agreement');
+  expect(dialog.querySelectorAll('.sn-agree-text h4')).toHaveLength(FACILITATOR_AGREEMENT.sections.length);
+  FACILITATOR_AGREEMENT.sections.flatMap((s) => s.paragraphs).forEach((p) => expect(dialog.textContent).toContain(p));
+  expect(dialog.textContent).not.toMatch(/\[(State|City)/);
+  expect(text('.sn-agree-sign')).toBe('Agreeing is your signature, as Asha Rao, and sends your introduction.');
+  expect(text('.sn-agree-record')).toContain('asha@example.com');
+  // only the heading, that line and the buttons sit outside the scrolling text
+  expect([...dialog.children].map((c) => c.className)).toEqual(['sn-dialog-h', 'sn-agree-text', 'sn-agree-sign', 'sn-dialog-acts']);
+  expect(document.activeElement).toBe($('.sn-agree-text'));
+});
+
+test('going back from the agreement sends nothing and keeps what they typed — by the button or Escape', async () => {
+  await readyToSend();
+  await act(async () => { byText('button', 'Go back').click(); });
+  expect($('[role="dialog"]')).toBeNull();
+  expect(requestToHost).not.toHaveBeenCalled();
+  expect($('#sn-h-intro').value).toBe(INTRO);
+  expect(document.activeElement).toBe(byText('button', 'Send my introduction'));
+
+  await act(async () => { byText('button', 'Send my introduction').click(); });
+  await act(async () => { document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
+  expect($('[role="dialog"]')).toBeNull();
+  expect(requestToHost).not.toHaveBeenCalled();
+  expect($('#sn-h-intro').value).toBe(INTRO);
+  expect(document.activeElement).toBe(byText('button', 'Send my introduction'));
+});
+
+test('agreed, but the request didn’t land: the agreement closes, the form says so, and they can try again', async () => {
+  await readyToSend();
+  requestToHost.mockRejectedValueOnce(new Error('Network trouble'));
+  await act(async () => { byText('button', 'Agree and continue').click(); });
+  expect($('[role="dialog"]')).toBeNull();
+  expect(text('.sn-failure')).toBe('Network trouble');
+  expect($('#sn-h-intro').value).toBe(INTRO);
+  expect(byText('button', 'Send my introduction').disabled).toBe(false);
+  // focus is back on Send, not lost to the page
+  expect(document.activeElement).toBe(byText('button', 'Send my introduction'));
 });
 
 test('waiting on an older request: its text was in bio, and still shows as what they sent', async () => {
@@ -192,6 +274,8 @@ test('signed out: the invitation names the same three steps', async () => {
   await open();
   expect(text('h1')).toBe('Organise with the Sanctuary');
   expect([...el.querySelectorAll('.sn-signin-steps strong')].map((s) => s.textContent)).toEqual(['Sign in', 'Introduce yourself', 'Hear from us.']);
+  // someone who already books with us: the same sign-in, and signing in isn't joining
+  expect(text('.sn-fine')).toBe('Already book or order with us? It’s the same sign-in, and your bookings stay under Your account. Signing in alone doesn’t make you an organiser.');
 });
 
 // ── the dashboard after Send for review, and what a title opens ─────────────

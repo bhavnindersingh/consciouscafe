@@ -148,6 +148,10 @@ const STATIC_ROUTES = [
   { path: '/terms-of-service', priority: '0.3', changefreq: 'yearly',
     title: 'Terms of Service | Conscious Cafe Auroville',
     description: 'Terms of Service for Conscious Cafe, Auroville. Our policies for dining, delivery, and online ordering.' },
+  // Same words as seoData.js 'facilitator-agreement'.
+  { path: '/facilitator-agreement', priority: '0.3', changefreq: 'yearly',
+    title: 'Facilitator Agreement | Conscious Sanctuary Auroville',
+    description: 'The agreement and liability release every facilitator accepts before holding a class, workshop or event at Conscious Sanctuary, Auroville.' },
 ];
 
 // ── Tag rewriting ──────────────────────────────────────────────────────────

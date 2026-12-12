@@ -37,6 +37,32 @@ test('before POS 20261130000000 (no intro column) the request still lands — wi
   expect(sent[1]).toEqual({ user_id: 'u1', display_name: 'Asha Rao', phone: null, link: 'https://asha.example' });
 });
 
+test('the facilitator agreement they agreed to goes with the request — its version only; the database stamps the time', async () => {
+  const sent = answers({ data: { user_id: 'u1', status: 'requested' }, error: null });
+  await requestToHost('u1', { ...ASK, agreementVersion: '2026-12-12' });
+  expect(sent).toEqual([{ user_id: 'u1', display_name: 'Asha Rao', phone: null, link: 'https://asha.example', intro: 'I hold sound baths.', agreement_version: '2026-12-12' }]);
+  expect(sent[0]).not.toHaveProperty('agreement_accepted_at');
+});
+
+test('before POS 20261212100000 (no agreement column) the request still lands, with its introduction', async () => {
+  const sent = answers(
+    { data: null, error: { code: 'PGRST204', message: "Could not find the 'agreement_version' column of 'sanctuary_hosts' in the schema cache" } },
+    { data: { user_id: 'u1', status: 'requested' }, error: null },
+  );
+  await expect(requestToHost('u1', { ...ASK, agreementVersion: '2026-12-12' })).resolves.toEqual({ user_id: 'u1', status: 'requested' });
+  expect(sent).toHaveLength(2);
+  expect(sent[1]).toEqual({ user_id: 'u1', display_name: 'Asha Rao', phone: null, link: 'https://asha.example', intro: 'I hold sound baths.' });
+});
+
+test('with neither column, the request lands bare — the agreement dropped first, then intro', async () => {
+  const NO = (c) => ({ data: null, error: { code: 'PGRST204', message: `Could not find the '${c}' column of 'sanctuary_hosts' in the schema cache` } });
+  const sent = answers(NO('agreement_version'), NO('intro'), { data: { user_id: 'u1', status: 'requested' }, error: null });
+  await expect(requestToHost('u1', { ...ASK, agreementVersion: '2026-12-12' })).resolves.toEqual({ user_id: 'u1', status: 'requested' });
+  expect(sent).toHaveLength(3);
+  expect(sent[1]).not.toHaveProperty('agreement_version');
+  expect(sent[2]).toEqual({ user_id: 'u1', display_name: 'Asha Rao', phone: null, link: 'https://asha.example' });
+});
+
 test('any other refusal is the caller’s to show — no retry', async () => {
   const sent = answers({ data: null, error: { code: '23505', message: 'duplicate key value' } });
   await expect(requestToHost('u1', ASK)).rejects.toMatchObject({ code: '23505' });

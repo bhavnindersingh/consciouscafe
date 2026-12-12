@@ -24,6 +24,7 @@ const VisitPage = lazy(() => import("./pages/Info/VisitPage"));
 const DeliveryInfo = lazy(() => import("./pages/Info/DeliveryInfo"));
 const PrivacyPolicy = lazy(() => import("./pages/Info/PrivacyPolicy"));
 const TermsOfService = lazy(() => import("./pages/Info/TermsOfService"));
+const FacilitatorAgreement = lazy(() => import("./pages/Info/FacilitatorAgreement"));
 const NotFound = lazy(() => import("./pages/NotFound/NotFound"));
 const PrintMenuPage = lazy(() => import("./pages/Print/PrintMenuPage"));
 const LandingPage = lazy(() => import("./pages/Landing/LandingPage"));
@@ -117,6 +118,7 @@ function AppContent() {
           <Route path="/order/placed" element={<OrderPlacedPage />} />
           <Route path="/privacy-policy" element={<PrivacyPolicy />} />
           <Route path="/terms-of-service" element={<TermsOfService />} />
+          <Route path="/facilitator-agreement" element={<FacilitatorAgreement />} />
           {LANDING_PAGES.map((p) => (
             <Route
               key={p.slug}

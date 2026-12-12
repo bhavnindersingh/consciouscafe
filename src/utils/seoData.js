@@ -141,6 +141,12 @@ export const pageData = {
     description: 'Terms of Service for Conscious Cafe, Auroville. Our policies for dining, delivery, and online ordering.',
     keywords: 'terms of service, conscious cafe, ordering policies, delivery terms, auroville, pondicherry',
   },
+  // The agreement every organiser accepts before their introduction is sent (src/data/facilitatorAgreement.js).
+  'facilitator-agreement': {
+    title: 'Facilitator Agreement | Conscious Sanctuary Auroville',
+    description: 'The agreement and liability release every facilitator accepts before holding a class, workshop or event at Conscious Sanctuary, Auroville.',
+    keywords: 'facilitator agreement, liability release, conscious sanctuary, organise events auroville, auroville, pondicherry',
+  },
 };
 
 // The core Restaurant / LocalBusiness entity, reused everywhere.

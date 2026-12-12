@@ -87,6 +87,7 @@ const Footer = () => {
         <nav className="ft-legal" aria-label="Legal">
           <Link to="/privacy-policy">Privacy</Link>
           <Link to="/terms-of-service">Terms</Link>
+          <Link to="/facilitator-agreement">Facilitator agreement</Link>
         </nav>
       </div>
     </footer>
