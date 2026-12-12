@@ -8,7 +8,7 @@
  *   base = round(price_inr × 100) × seats
  *   gst  = round(base × gst_rate / 100)
  *   total = base + gst
- * so the bill the guest sees is the amount PhonePe charges, to the paisa.
+ * so the bill the guest sees is the amount Razorpay charges, to the paisa.
  *
  * Times come from wellness_slots() as timestamptz strings and are shown in
  * Asia/Kolkata through utils/sanctuary's IST helpers. Never new Date('YYYY-MM-DD').
@@ -266,6 +266,19 @@ export function cleanOrderId(s) {
   return ORDER_ID_RE.test(v) ? v : null;
 }
 
+/**
+ * The order id on the return page. Razorpay adds its own razorpay_* parameters
+ * to the return address, and its docs don't say how it joins them to one that
+ * already has `?order=…`. Joined with `&`, `order` is clean. Joined with a
+ * second `?`, `order` reads "CSW…?razorpay_payment_id=…": take the id it
+ * starts with. Failing both, Razorpay's razorpay_payment_link_reference_id is
+ * our order id too. `params` is a URLSearchParams.
+ */
+export function orderFromReturn(params) {
+  const lead = String(params?.get('order') || '').trim().toUpperCase().match(/^CSW[A-F0-9]{32}(?=\?|$)/);
+  return lead ? lead[0] : cleanOrderId(params?.get('razorpay_payment_link_reference_id'));
+}
+
 export const isBookingState = (s) => BOOKING_STATES.includes(s);
 
 /** Keep polling wellness-status? Only while pending and within the limit. */
@@ -289,7 +302,7 @@ export function stateCopy(state, { name } = {}) {
     case 'waiting':
       return {
         heading: 'Still confirming.',
-        body: `PhonePe hasn’t told us yet. We’ll email you as soon as it lands — or call us on ${CAFE_PHONE} and we’ll check.`,
+        body: `Razorpay hasn’t confirmed it yet. We’ll email you as soon as it does — or call us on ${CAFE_PHONE} and we’ll check.`,
       };
     case 'failed':
       return { heading: 'The payment didn’t go through.', body: 'Nothing was charged and no place was taken. You can try again.' };

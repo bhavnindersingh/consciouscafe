@@ -37,7 +37,7 @@ export const BOOKING_STATES = ['confirmed', 'pending', 'failed', 'refund', 'canc
 // each time on the opening-hours grid. `unavailable` covers booking switched
 // off, a closure, too soon and past — the guest isn't told which.
 export const WELLNESS_SLOT_STATES = ['open', 'full', 'unavailable'];
-// Where PhonePe sends the guest back (the function builds this URL from the
+// Where Razorpay sends the guest back (the function builds this URL from the
 // site origin; the route here has to match it).
 export const BOOKING_PATH = '/sanctuary/restore';
 export const RETURN_PATH = '/sanctuary/restore/booked';

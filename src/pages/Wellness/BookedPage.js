@@ -3,21 +3,22 @@ import { Link, useSearchParams } from 'react-router-dom';
 import SEO from '../../components/seo/SEO/SEO';
 import { getStatus } from '../../services/wellnessService';
 import { BOOKING_PATH, CAFE_PHONE, CAFE_PHONE_TEL, CAFE_WHATSAPP_URL, STATUS_POLL_MS } from '../../constants/wellness';
-import { cleanOrderId, isBookingState, keepPolling, stateCopy, rupees, slotLine } from '../../utils/wellness';
+import { orderFromReturn, isBookingState, keepPolling, stateCopy, rupees, slotLine } from '../../utils/wellness';
 import { googleCalendarUrl } from '../../utils/sanctuary';
 import { DEFAULT_LOCATION } from '../../constants/sanctuary';
 import { Reveal, Spinner } from '../Sanctuary/parts';
 import '../Sanctuary/sanctuary.css';
 import './wellness.css';
 
-/* Where PhonePe sends the guest back: /sanctuary/restore/booked?order=CSW…
+/* Where Razorpay sends the guest back: /sanctuary/restore/booked?order=CSW…,
+   with Razorpay's own razorpay_* parameters added (orderFromReturn reads past them).
    wellness-status is asked every few seconds while the payment is `pending`,
    for up to ~90 s; after that the page says so and gives the number. The
    other states are final the first time they are seen. */
 
 const BookedPage = () => {
   const [params] = useSearchParams();
-  const order = cleanOrderId(params.get('order'));
+  const order = orderFromReturn(params);
   const [view, setView] = useState(order ? 'pending' : 'missing'); // a booking state, or 'waiting' / 'missing'
   const [info, setInfo] = useState(null);
 
@@ -62,7 +63,7 @@ const BookedPage = () => {
             <Reveal delay={2} as="p" className="lede">{copy.body}</Reveal>
           </div>
 
-          {view === 'pending' && <Spinner label="Checking with PhonePe" />}
+          {view === 'pending' && <Spinner label="Checking with Razorpay" />}
 
           {showFacts && (
             <Reveal delay={2}>

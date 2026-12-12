@@ -1,7 +1,7 @@
 import {
   toPaise, quote, rupees, priceLine, gstLabel, orderServices, usesLabel, dayStrip, daysBetween, weekChunkStart,
   groupSlotsByDay, slotsFor, dayHasPlaces, seatCap, placesLabel, slotRange, slotLine, dayTile, dayCaption,
-  stillBookable, validateBooking, bookErrorMessage, shouldRefetch, cleanOrderId, isBookingState, keepPolling, stateCopy,
+  stillBookable, validateBooking, bookErrorMessage, shouldRefetch, cleanOrderId, orderFromReturn, isBookingState, keepPolling, stateCopy,
   isNotDeployed, calendarDays, calendarWeeks,
 } from './wellness';
 import { SERVICE_KEYS, BOOKING_STATES, BOOK_ERROR_COPY, BOOK_ERROR_FALLBACK, STATUS_POLL_LIMIT_MS } from '../constants/wellness';
@@ -216,6 +216,21 @@ describe('refusals and states', () => {
     expect(cleanOrderId(' CSW123 ')).toBeNull();
     expect(cleanOrderId('')).toBeNull();
     expect(cleanOrderId("CSW' OR 1=1")).toBeNull();
+  });
+
+  test('the return page finds the order id past Razorpay\'s parameters', () => {
+    const id = `CSW${'0123456789ABCDEF'.repeat(2)}`;
+    const back = (q) => orderFromReturn(new URLSearchParams(q));
+    // Joined with &, as expected.
+    expect(back(`?order=${id}&razorpay_payment_id=pay_1&razorpay_payment_link_reference_id=${id}`)).toBe(id);
+    // Joined with a second ?: `order` carries Razorpay's first parameter.
+    expect(back(`?order=${id}?razorpay_payment_id=pay_1&razorpay_payment_link_id=plink_1`)).toBe(id);
+    // No usable `order`: Razorpay's reference id is ours.
+    expect(back(`?razorpay_payment_id=pay_1&razorpay_payment_link_reference_id=${id.toLowerCase()}`)).toBe(id);
+    expect(back(`?order=${id}0`)).toBeNull();               // a longer run is not our id
+    expect(back(`?order=${id}' OR 1=1`)).toBeNull();
+    expect(back('?order=CSW123')).toBeNull();
+    expect(back('')).toBeNull();
   });
 
   test('states and polling', () => {

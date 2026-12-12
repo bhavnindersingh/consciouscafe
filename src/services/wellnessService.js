@@ -8,7 +8,7 @@
  * (Manager Conscious Cafe, migration 20261106100000_wellness_slots.sql).
  *
  * Money moves through the Mise OS site's Netlify functions, which hold the
- * PhonePe keys: wellness-book (hold a place, start a payment) and
+ * Razorpay keys: wellness-book (hold a place, start a payment) and
  * wellness-status (what became of it). Pages never call fetch or supabase
  * themselves — everything is here.
  */
@@ -72,7 +72,7 @@ async function call(path, init) {
 }
 
 /**
- * Hold places and start a PhonePe payment.
+ * Hold places and start a Razorpay payment (a payment link; redirectUrl is its page).
  * `slotStart` must be the exact string wellness_slots returned.
  * → { redirectUrl, merchantOrderId, amountPaise, basePaise, gstPaise, holdExpiresAt }
  * Throws BookingError (see bookErrorMessage in utils/wellness.js).

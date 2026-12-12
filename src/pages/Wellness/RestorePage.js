@@ -32,7 +32,7 @@ import './wellness.css';
    today (weekChunkStart) and cached per week; a refusal of `full` or
    `not_found` re-reads the week and drops the pick if it is gone. The pay
    button is disabled while the request is in flight, and the page hands over
-   to PhonePe with window.location.assign. */
+   to Razorpay's payment page with window.location.assign. */
 
 const Step = ({ title, note, children, id }) => (
   <section className="wl-step" aria-labelledby={id}>
@@ -184,7 +184,7 @@ const RestorePage = () => {
     try {
       const res = await book({ service: chosen.key, slotStart: picked.slot_start, ...value });
       if (!res || !res.redirectUrl) throw new Error('no redirect');
-      window.location.assign(res.redirectUrl); // over to PhonePe; stay disabled while the page leaves
+      window.location.assign(res.redirectUrl); // over to Razorpay; stay disabled while the page leaves
     } catch (err) {
       if (!alive.current) return;
       setFailure(bookErrorMessage(err));
@@ -355,7 +355,7 @@ const RestorePage = () => {
             ) : null}
             {failure ? <p className="sn-failure" role="alert">{failure}</p> : null}
             <button type="submit" className="btn forest wl-pay" disabled={busy}>
-              {busy ? 'Taking you to PhonePe…' : bill ? `Pay ${rupees(bill.totalPaise)} with PhonePe` : 'Pay with PhonePe'} 
+              {busy ? 'Taking you to Razorpay…' : bill ? `Pay ${rupees(bill.totalPaise)}` : 'Pay online'} 
             </button>
             <CancelLine />
             <p className="sn-fine">Your place is held for {settings.hold_minutes || 10} minutes while you pay. Questions? <a href={CAFE_PHONE_TEL}>Call us</a>.</p>
@@ -416,7 +416,7 @@ const RestorePage = () => {
           <li>
             <span className="wl-how-n" aria-hidden="true">2</span>
             <h3>{hour ? `Book ${hour}` : 'Book a time'}</h3>
-            <p>{closed ? 'Once the rooms open, pick a day and a time here and pay online with PhonePe.' : 'Pick a day and a time here, and pay online with PhonePe.'}</p>
+            <p>{closed ? 'Once the rooms open, pick a day and a time here and pay online through Razorpay.' : 'Pick a day and a time here, and pay online through Razorpay.'}</p>
           </li>
           <li>
             <span className="wl-how-n" aria-hidden="true">3</span>

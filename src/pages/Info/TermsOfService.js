@@ -126,7 +126,7 @@ const sections = [
       <>
         <p>
           Ice bath, Ayurvedic sauna and contrast sessions are booked and paid for online at{' '}
-          <a href="/sanctuary/restore">consciouscafe.in/sanctuary/restore</a>, through PhonePe.
+          <a href="/sanctuary/restore">consciouscafe.in/sanctuary/restore</a>, through Razorpay.
           Prices are shown per person, and GST is added at checkout.
         </p>
         <ul>
@@ -145,7 +145,7 @@ const sections = [
             booking and refund the full amount automatically.
           </li>
           <li>
-            Refunds go back through PhonePe to the account or card you paid from. How long they
+            Refunds go back through Razorpay to the account or card you paid from. How long they
             take to appear depends on your bank, usually a few working days.
           </li>
         </ul>
@@ -239,7 +239,7 @@ const TermsOfService = () => {
       <LegalDoc
         eyebrow="Conscious Café · Legal"
         title="Terms of Service"
-        updated="6 November 2026"
+        updated="12 December 2026"
         intro={
           <p>
             These terms cover how we serve you — in the café, online, and across our wellness

@@ -34,7 +34,7 @@ const SanctuaryPage = lazy(() => import("./pages/Sanctuary/SanctuaryPage"));
 const GatheringPage = lazy(() => import("./pages/Sanctuary/GatheringPage"));
 const HostPage = lazy(() => import("./pages/Sanctuary/HostPage"));
 const HostProfilePage = lazy(() => import("./pages/Sanctuary/HostProfilePage"));
-// Ice bath & Ayurvedic sauna — paid slots (PhonePe); the return page is where PhonePe sends the guest back.
+// Ice bath & Ayurvedic sauna — paid slots (Razorpay); the return page is where Razorpay sends the guest back.
 const RestorePage = lazy(() => import("./pages/Wellness/RestorePage"));
 const BookedPage = lazy(() => import("./pages/Wellness/BookedPage"));
 // Your account — anyone who booked or ordered signs in to see it.
