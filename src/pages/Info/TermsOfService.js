@@ -38,13 +38,14 @@ const sections = [
     body: (
       <>
         <p>
-          Prices are listed in Indian Rupees (INR); GST is added on your bill. We accept
-          cash, UPI and major digital wallets, and cards. We may decline or cancel an order
-          where an item is unavailable or where details cannot be confirmed.
+          Prices are listed in Indian Rupees (INR); GST is added on your bill. At the café we
+          accept cash, UPI and major digital wallets, and cards. We may decline or cancel an
+          order where an item is unavailable or where details cannot be confirmed.
         </p>
         <p>
-          Online payments are handled by our payment partners. If a payment fails or is
-          declined, your order may not be confirmed until payment is complete.
+          Online payments are handled by our payment partners. An order paid online is placed
+          only once the payment is confirmed: if a payment fails or is declined, nothing is
+          ordered.
         </p>
         <p>
           When you pay for a delivery order on this website, you pay through Razorpay, and
@@ -119,8 +120,7 @@ const sections = [
           notice if your plans change so we can offer the space to someone else.
         </p>
         <ul>
-          <li>You can amend or cancel an order before we have begun preparing it.</li>
-          <li>Refunds are offered for orders that have not yet been prepared.</li>
+          <li>An order can be cancelled, and is refunded in full, until we have begun preparing it. A delivery order paid on this website can’t be changed once paid — see Ordering and payment above.</li>
           <li>Some events and group bookings have their own terms, which we will share when you book.</li>
         </ul>
         <p>If something is not right with your order or experience, contact us and we will make it right.</p>

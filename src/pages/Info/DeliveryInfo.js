@@ -18,11 +18,13 @@ const Reveal = ({ children, className = '', delay = 0, as: Tag = 'div', style })
   <Tag style={style} className={`reveal${delay ? ` d${delay}` : ''} ${className}`}>{children}</Tag>
 );
 
+// Checkout takes a distance of 6 km at most (Checkout.js), and the terms say
+// delivery within that is free — what this list says must agree with both.
 const AREAS = [
-  { d: 'Auroville', h: 'All communities' },
+  { d: 'Auroville', h: 'Communities within 6 km' },
   { d: 'Kuilapalayam', h: 'And nearby roads' },
-  { d: 'Pondicherry', h: 'French Quarter & city' },
-  { d: 'Further out', h: 'Ask us' },
+  { d: 'Beyond 6 km', h: 'Not yet' },
+  { d: 'Delivery fee', h: 'Free' },
 ];
 
 const HOURS = [
@@ -36,7 +38,7 @@ const STEPS = [
   { k: 'Build your bag', t: 'Browse the menu and add what you want. Prices and dietary labels are live from our kitchen, so what you see is what we are cooking today.' },
   { k: 'Send it over', t: 'Checkout opens WhatsApp with your order, address and any notes already written out. Send the message — or just call us instead.' },
   { k: 'We confirm', t: 'We reply with the total and a time. Payment is on delivery: cash, card, UPI or a wallet, whichever is easiest.' },
-  { k: 'Eat well', t: 'Food leaves the pass hot and packed to travel, usually within 30 to 45 minutes depending on how far you are.' },
+  { k: 'Eat well', t: 'Food leaves the pass hot and packed to travel, and usually reaches you 30 to 45 minutes after you order, depending on how far you are.' },
 ];
 
 const ONLINE_STEPS = [
@@ -47,14 +49,15 @@ const ONLINE_STEPS = [
 ];
 
 const NOTES = [
-  { k: 'Packed to travel', t: 'Biodegradable containers, no single-use plastic, and dishes chosen so they arrive the way they left the kitchen. Packaging is charged per dish and shown on your bill before you send the order.' },
+  { k: 'Packed to travel', t: 'Biodegradable containers, no single-use plastic, and dishes chosen so they arrive the way they left the kitchen. Packaging is charged per dish and shown on your bill.' },
   { k: 'Cooked to order', t: 'Nothing sits under a lamp waiting for a driver. Bread, sauces and ferments are made in-house, the same as they are in the courtyard.' },
-  { k: 'Minimums & fees', t: 'These depend on distance. Message us before you order if you are further out and we will tell you exactly where you stand.' },
+  { k: 'No delivery fee', t: 'There is no minimum order, and delivery is free anywhere within 6 km of the café. Your bill shows every dish, the packaging and GST — that is all you pay.' },
 ];
 
 const DeliveryInfo = () => {
   const { state: ordering } = useOrderingState(true);
-  const steps = checkoutMode(ordering) === 'whatsapp' ? STEPS : ONLINE_STEPS;
+  const byWhatsApp = checkoutMode(ordering) === 'whatsapp';
+  const steps = byWhatsApp ? STEPS : ONLINE_STEPS;
   const navigate = useNavigate();
   const seo = generatePageSEO('delivery');
 
@@ -80,7 +83,7 @@ const DeliveryInfo = () => {
         <div className="visit-hero-inner">
           <div style={{ maxWidth: 1500, margin: '0 auto', width: '100%' }}>
             <h1 className="display reveal">Conscious food,<br />delivered.</h1>
-            <p className="hero-sub reveal">The same kitchen, the same sourcing — packed to travel across Auroville, Kuilapalayam and into Pondicherry.</p>
+            <p className="hero-sub reveal">The same kitchen, the same sourcing — packed to travel anywhere within 6 km of the café, across Auroville and Kuilapalayam.</p>
           </div>
         </div>
       </header>
@@ -113,7 +116,8 @@ const DeliveryInfo = () => {
           </div>
 
           <div className="contact-block">
-            <span className="visit-label">Order by phone</span>
+            {/* Paying online, an order is placed only at checkout: the phone is for questions. */}
+            <span className="visit-label">{byWhatsApp ? 'Order by phone' : 'Questions about an order'}</span>
             <a href={`tel:${siteConfig.business.phone.replace(/\s/g, '')}`}>{siteConfig.business.phone}</a>
             <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer">WhatsApp us</a>
           </div>

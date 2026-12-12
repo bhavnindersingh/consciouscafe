@@ -37,8 +37,9 @@ const round2 = (n) => Number(Number(n || 0).toFixed(2));
  * call back on, and what website_order_save() / sanctuary_rsvp() accept.
  */
 export const phoneDigitsOk = (phone) => {
-  const n = String(phone || '').replace(/\D/g, '').length;
-  return n >= 10 && n <= 15;
+  const d = String(phone || '').replace(/\D/g, '');
+  // 9999999999 and the like: a rider has to call it, and Razorpay refuses it too.
+  return d.length >= 10 && d.length <= 15 && !/^(\d)\1{9}$/.test(d.slice(-10));
 };
 
 /**

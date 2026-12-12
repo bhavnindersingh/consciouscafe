@@ -217,7 +217,7 @@ export const FAQS = [
   },
   {
     q: 'Do you offer food delivery in Auroville?',
-    a: 'Yes — we deliver fresh vegetarian & vegan meals across Auroville and nearby areas. You can order online through our website.',
+    a: 'Yes — we deliver fresh vegetarian & vegan meals across Auroville and nearby areas, anywhere within 6 km of the café, and delivery is free. You order and pay online through our website.',
   },
   {
     q: 'Do I need a reservation?',

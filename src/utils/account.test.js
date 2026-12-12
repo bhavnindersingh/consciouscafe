@@ -97,6 +97,9 @@ test('order again brings a variation back as that variation, if the dish still o
 test('a phone the café can call back on: 10 to 15 digits', () => {
   expect(phoneDigitsOk('98400 00000')).toBe(true);
   expect(phoneDigitsOk('+91 98400-00000')).toBe(true);
+  expect(phoneDigitsOk('9999999999')).toBe(false);
+  expect(phoneDigitsOk('+91 99999 99999')).toBe(false);
+  expect(phoneDigitsOk('9999999998')).toBe(true);
   expect(phoneDigitsOk('984000000')).toBe(false);
   expect(phoneDigitsOk('')).toBe(false);
 });
