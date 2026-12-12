@@ -44,7 +44,7 @@ const sections = [
         <p>We do not sell your personal information. We share it only with partners who help us run the café, and only as far as needed:</p>
         <ul>
           <li>Payment processors, to complete your transactions securely.</li>
-          <li>Delivery partners, to bring your order to you.</li>
+          <li>Delivery partners, who receive your name, phone number, delivery address and order notes to bring your order to you.</li>
           <li>Service providers for our website, messaging and analytics.</li>
         </ul>
         <p>We may also disclose information where the law requires it, or to protect the rights and safety of our guests, our team and the café.</p>

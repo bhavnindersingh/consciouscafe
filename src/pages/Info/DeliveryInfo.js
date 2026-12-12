@@ -41,7 +41,7 @@ const STEPS = [
 
 const ONLINE_STEPS = [
   STEPS[0],
-  { k: 'Pay online', t: 'At checkout, add your address and any notes. The bill shows every dish, the packaging and GST, and you pay it on Razorpay’s secure page.' },
+  { k: 'Pay online', t: 'At checkout, add your address and any notes. The bill shows every dish, the packaging and GST, and you pay it on Razorpay’s secure page. Delivery within 6 km is free.' },
   { k: 'Straight to the kitchen', t: 'As soon as the payment is confirmed, your order goes to our kitchen. If anything comes up, we call the number you gave. If we can’t make your order, we cancel it and refund you in full.' },
   STEPS[3],
 ];

@@ -63,8 +63,8 @@ const sections = [
     body: (
       <>
         <p>
-          We deliver within our local service area near Auroville and Pondicherry. Delivery
-          charges may apply based on distance, and estimated times are guidance rather than a
+          We deliver within 6 km of the café, and delivery within that distance is free. Our
+          delivery partner brings your order; estimated times are guidance rather than a
           guarantee — preparation time, weather and traffic can affect them.
         </p>
         <p>
