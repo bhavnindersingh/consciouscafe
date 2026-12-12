@@ -10,6 +10,7 @@ import {
 } from '../../utils/account';
 import SignInCard from '../Sanctuary/SignInCard';
 import { DateTile, KindTag, PageSkeleton } from '../Sanctuary/parts';
+import { accountOrderTag } from '../../utils/websiteOrdering';
 import '../Sanctuary/sanctuary.css';
 import './account.css';
 
@@ -76,7 +77,7 @@ function OrderRow({ o, canReorder, onReorder, note }) {
         <DateTile iso={o.created_at} />
         <div className="sn-row-main">
           <span className="sn-row-tags">
-            <span className="ac-tag">Sent by WhatsApp</span>
+            <span className="ac-tag">{accountOrderTag(o)}</span>
             <span className="ac-ref">{o.ref}</span>
           </span>
           <span className="sn-row-title ac-items">{itemsSummary(o.items)}</span>
@@ -108,7 +109,7 @@ function SignedOut() {
       <ul className="ac-what" aria-label="What you’ll find">
         <li><strong>Places you’ve reserved</strong> at the Sanctuary’s classes, workshops and evenings.</li>
         <li><strong>Ice bath &amp; sauna sessions</strong> you’ve booked online.</li>
-        <li><strong>Food orders</strong> you’ve sent us from the menu, with a quick way to order again.</li>
+        <li><strong>Food orders</strong> you’ve placed from the menu, with a quick way to order again.</li>
       </ul>
       <SignInCard
         sub="New here or back again — it’s the same way in."

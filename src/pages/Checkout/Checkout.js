@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { sendToWhatsApp } from '../../utils/whatsapp';
 import { usePackagingRates } from '../../hooks/usePackagingRates';
 import { calcTotals } from '../../utils/totals';
@@ -7,6 +7,9 @@ import { saveWebsiteOrder } from '../../services/accountService';
 import { makeOrderRef, buildOrderPayload, phoneDigitsOk } from '../../utils/account';
 import { useAccountPrefill } from '../../hooks/useAccountPrefill';
 import SignedInAs from '../../components/auth/SignedInAs';
+import { useOrderingState } from '../../hooks/useOrderingState';
+import { placeOrder } from '../../services/foodOrderService';
+import { checkoutMode, closedMessage, orderLines, orderErrorMessage } from '../../utils/websiteOrdering';
 
 const money = (n) =>
   `₹${Number(n).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -44,6 +47,22 @@ const Checkout = ({ isOpen, onClose, cartItems = [], onOrderComplete }) => {
   // Rates still in flight are not a failure — only warn once the fetch is done
   // and we still have nothing, so the wording doesn't flash on every open.
   const packagingPending = !packagingKnown && !ratesLoading;
+
+  // Paying online (Mise OS Settings → Online orders, read live on each open):
+  // 'online' pays through Razorpay; 'closed' shows the hours and takes
+  // nothing; 'whatsapp' — switched off, or not deployed yet — is the old way.
+  const { state: ordering, loading: orderingLoading } = useOrderingState(isOpen);
+  const [closedNow, setClosedNow] = useState(null);  // the state a 'closed' refusal sent back
+  const mode = orderingLoading ? 'loading' : checkoutMode(closedNow || ordering);
+  const [paying, setPaying] = useState(false);
+  const [payError, setPayError] = useState(null);
+  // The bill the server priced, when it differed from this page's (a price
+  // changed while the bag sat in the browser) — shown, and sent back as the
+  // total the guest agreed to.
+  const [serverBill, setServerBill] = useState(null);
+  useEffect(() => { setServerBill(null); setPayError(null); }, [cartItems]);
+  useEffect(() => { if (isOpen) { setClosedNow(null); setPaying(false); } }, [isOpen]);
+  const bill = serverBill ? { ...serverBill, packagingKnown: true } : { subtotal, packaging, packagingKnown, gst, total };
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
@@ -106,8 +125,44 @@ const Checkout = ({ isOpen, onClose, cartItems = [], onOrderComplete }) => {
     return Object.keys(newErrors).length === 0;
   };
 
+  // The bag goes to Mise OS as what-and-how-many; it prices the order, holds
+  // it and sends back Razorpay's page. The bag is kept: it is emptied on the
+  // return page once the payment is confirmed, so a failed payment loses nothing.
+  const payOnline = async (info) => {
+    setPaying(true);
+    setPayError(null);
+    try {
+      const res = await placeOrder({
+        lines: orderLines(cartItems),
+        name: info.name.trim(),
+        phone: info.phone,
+        email: info.email.trim(),
+        address: info.address.trim(),
+        distanceKm: parseFloat(info.distance),
+        notes: info.notes.trim(),
+        expectedTotal: bill.total,
+      });
+      window.location.assign(res.redirectUrl);
+    } catch (err) {
+      setPaying(false);
+      if (err.word === 'price_changed' && err.body?.bill) {
+        setServerBill(err.body.bill);
+        setPayError(orderErrorMessage('price_changed', { total: err.body.bill.total }));
+      } else if (err.word === 'closed') {
+        setClosedNow(err.body?.ordering || { enabled: true, open_now: false });
+      } else {
+        setPayError(orderErrorMessage(err.word, { dishes: err.body?.dishes }));
+      }
+    }
+  };
+
   const handleSubmit = (e) => {
     e.preventDefault();
+    if (mode === 'online') {
+      if (!paying && validateForm()) payOnline({ ...customerInfo, email });
+      return;
+    }
+    if (mode !== 'whatsapp') return;
 
     if (validateForm()) {
       const info = { ...customerInfo, email };
@@ -153,17 +208,17 @@ const Checkout = ({ isOpen, onClose, cartItems = [], onOrderComplete }) => {
               ))}
               <div className="co-sum-row muted">
                 <span>Subtotal</span>
-                <span>{money(subtotal)}</span>
+                <span>{money(bill.subtotal)}</span>
               </div>
               <div className="co-sum-row muted">
                 <span>Packaging</span>
                 <span>
-                  {packagingKnown ? money(packaging) : ratesLoading ? '…' : 'Confirmed on order'}
+                  {bill.packagingKnown ? money(bill.packaging) : ratesLoading ? '…' : 'Confirmed on order'}
                 </span>
               </div>
               <div className="co-sum-row muted">
                 <span>GST (5%)</span>
-                <span>{money(gst)}</span>
+                <span>{money(bill.gst)}</span>
               </div>
             </section>
 
@@ -270,18 +325,49 @@ const Checkout = ({ isOpen, onClose, cartItems = [], onOrderComplete }) => {
 
           <div className="drawer-foot">
             <div className="ftot">
-              <span className="l">{packagingPending ? 'Subtotal + GST' : 'Total'}</span>
-              <span className="v">{money(total)}</span>
+              <span className="l">{packagingPending && !serverBill ? 'Subtotal + GST' : 'Total'}</span>
+              <span className="v">{money(bill.total)}</span>
             </div>
-            <button type="submit" className="btn solid co-submit">
-              <WhatsAppGlyph />
-              <span>Send the order on WhatsApp</span>
-            </button>
-            <p className="co-note">
-              {packagingPending
-                ? "Packaging for delivery is charged per dish and will be added when we confirm, so the total above is not yet final. Your order is sent via WhatsApp — we'll confirm availability and arrange delivery."
-                : "Delivery orders travel in packaging charged per dish. Your order is sent via WhatsApp — we'll confirm availability and arrange delivery."}
-            </p>
+            {payError && <p className="co-pay-error" role="alert">{payError}</p>}
+
+            {mode === 'loading' && (
+              <button type="button" className="btn solid co-submit" disabled>One moment…</button>
+            )}
+
+            {mode === 'online' && (
+              <>
+                <button type="submit" className="btn solid co-submit" disabled={paying}>
+                  {paying ? 'Taking you to Razorpay…' : `Pay ${money(bill.total)} online`}
+                </button>
+                <p className="co-note">
+                  {packagingPending && !serverBill
+                    ? 'Packaging is charged per dish; you’ll see the full total before you pay. '
+                    : ''}
+                  You pay on Razorpay’s secure page. As soon as the payment is confirmed, your order goes to our kitchen.
+                </p>
+              </>
+            )}
+
+            {mode === 'closed' && (
+              <>
+                <p className="co-closed" role="status">{closedMessage(closedNow || ordering)}</p>
+                <p className="co-note">Your bag is kept here for when we’re open.</p>
+              </>
+            )}
+
+            {mode === 'whatsapp' && (
+              <>
+                <button type="submit" className="btn solid co-submit">
+                  <WhatsAppGlyph />
+                  <span>Send the order on WhatsApp</span>
+                </button>
+                <p className="co-note">
+                  {packagingPending
+                    ? "Packaging for delivery is charged per dish and will be added when we confirm, so the total above is not yet final. Your order is sent via WhatsApp — we'll confirm availability and arrange delivery."
+                    : "Delivery orders travel in packaging charged per dish. Your order is sent via WhatsApp — we'll confirm availability and arrange delivery."}
+                </p>
+              </>
+            )}
           </div>
         </form>
       </aside>

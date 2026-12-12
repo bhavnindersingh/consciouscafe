@@ -37,6 +37,8 @@ const HostProfilePage = lazy(() => import("./pages/Sanctuary/HostProfilePage"));
 // Ice bath & Ayurvedic sauna — paid slots (Razorpay); the return page is where Razorpay sends the guest back.
 const RestorePage = lazy(() => import("./pages/Wellness/RestorePage"));
 const BookedPage = lazy(() => import("./pages/Wellness/BookedPage"));
+// Where Razorpay sends a guest back after paying for a delivery order
+const OrderPlacedPage = lazy(() => import("./pages/Order/OrderPlacedPage"));
 // Your account — anyone who booked or ordered signs in to see it.
 const AccountPage = lazy(() => import("./pages/Account/AccountPage"));
 
@@ -112,6 +114,7 @@ function AppContent() {
           {/* /contact was a dummy form page — the real one is /visit (address, hours, map, reach us) */}
           <Route path="/contact" element={<Navigate to="/visit" replace />} />
           <Route path="/delivery" element={<DeliveryInfo />} />
+          <Route path="/order/placed" element={<OrderPlacedPage />} />
           <Route path="/privacy-policy" element={<PrivacyPolicy />} />
           <Route path="/terms-of-service" element={<TermsOfService />} />
           {LANDING_PAGES.map((p) => (

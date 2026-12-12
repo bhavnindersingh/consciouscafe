@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { getGumletUrl } from '../../utils/gumlet';
 import SEO from '../../components/seo/SEO/SEO';
 import { generatePageSEO, generateStructuredData, breadcrumb, siteConfig } from '../../utils/seoData';
+import { useOrderingState } from '../../hooks/useOrderingState';
+import { checkoutMode } from '../../utils/websiteOrdering';
 
 // Our own shoots — the curated menu photography, served through Gumlet. This
 // page previously used two Unsplash stock shots of somebody else's food.
@@ -28,11 +30,20 @@ const HOURS = [
   { d: 'Tuesday', h: 'Closed' },
 ];
 
+// How ordering works, in the two ways checkout can run: paying online (on in
+// Mise OS → Settings → Online orders) or, while that is off, by WhatsApp.
 const STEPS = [
   { k: 'Build your bag', t: 'Browse the menu and add what you want. Prices and dietary labels are live from our kitchen, so what you see is what we are cooking today.' },
   { k: 'Send it over', t: 'Checkout opens WhatsApp with your order, address and any notes already written out. Send the message — or just call us instead.' },
   { k: 'We confirm', t: 'We reply with the total and a time. Payment is on delivery: cash, card, UPI or a wallet, whichever is easiest.' },
   { k: 'Eat well', t: 'Food leaves the pass hot and packed to travel, usually within 30 to 45 minutes depending on how far you are.' },
+];
+
+const ONLINE_STEPS = [
+  STEPS[0],
+  { k: 'Pay online', t: 'At checkout, add your address and any notes. The bill shows every dish, the packaging and GST, and you pay it on Razorpay’s secure page.' },
+  { k: 'Straight to the kitchen', t: 'As soon as the payment is confirmed, your order goes to our kitchen. If anything comes up, we call the number you gave. If we can’t make your order, we cancel it and refund you in full.' },
+  STEPS[3],
 ];
 
 const NOTES = [
@@ -42,6 +53,8 @@ const NOTES = [
 ];
 
 const DeliveryInfo = () => {
+  const { state: ordering } = useOrderingState(true);
+  const steps = checkoutMode(ordering) === 'whatsapp' ? STEPS : ONLINE_STEPS;
   const navigate = useNavigate();
   const seo = generatePageSEO('delivery');
 
@@ -131,7 +144,7 @@ const DeliveryInfo = () => {
           </Reveal>
         </div>
         <div className="pillars val-grid">
-          {STEPS.map((s, i) => (
+          {steps.map((s, i) => (
             <Reveal className="pillar" delay={i + 1} key={s.k}>
               <div className="pn">0{i + 1}</div>
               <h4>{s.k}</h4>

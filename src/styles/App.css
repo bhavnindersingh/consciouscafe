@@ -662,6 +662,12 @@ button { font-family: inherit; cursor: pointer; }
   font-family: var(--serif); font-size: 14px; color: var(--ink-mute);
   text-align: center; margin-top: 14px; line-height: 1.45;
 }
+/* Paying online: a refusal above the button; the hours when closed */
+.co-pay-error { font-family: var(--ui); font-size: 14px; color: #b23b2e; line-height: 1.45; margin: 0 0 12px; }
+.co-closed {
+  font-family: var(--ui); font-size: var(--fs-ui, 15px); color: var(--ink); line-height: 1.5;
+  padding: 14px 16px; border: 1px solid var(--line); background: var(--paper-2); margin: 0;
+}
 
 /* toast */
 .toast { position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%) translateY(20px); z-index: 400;

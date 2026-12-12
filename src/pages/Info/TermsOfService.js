@@ -38,13 +38,21 @@ const sections = [
     body: (
       <>
         <p>
-          Prices are listed in Indian Rupees (INR) and include applicable taxes. We accept
+          Prices are listed in Indian Rupees (INR); GST is added on your bill. We accept
           cash, UPI and major digital wallets, and cards. We may decline or cancel an order
           where an item is unavailable or where details cannot be confirmed.
         </p>
         <p>
           Online payments are handled by our payment partners. If a payment fails or is
           declined, your order may not be confirmed until payment is complete.
+        </p>
+        <p>
+          When you pay for a delivery order on this website, you pay through Razorpay, and
+          the order reaches our kitchen once Razorpay confirms the payment. A paid order
+          can’t be changed online. To cancel it, call us before we have started preparing it
+          and we will refund it in full. If we cannot make an order you have paid for, we
+          cancel it and refund the full amount. Refunds go back to the way you paid; how soon
+          one shows in your account depends on your bank.
         </p>
       </>
     ),

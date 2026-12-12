@@ -4,10 +4,14 @@ import Checkout from './Checkout';
 import { useAuth } from '../../context/AuthContext';
 import { saveWebsiteOrder } from '../../services/accountService';
 import { ORDER_REF_PATTERN } from '../../utils/account';
+import { useOrderingState } from '../../hooks/useOrderingState';
+import { placeOrder } from '../../services/foodOrderService';
 
 jest.mock('../../context/AuthContext', () => ({ useAuth: jest.fn() }));
 jest.mock('../../services/accountService', () => ({ saveWebsiteOrder: jest.fn() }));
 jest.mock('../../hooks/usePackagingRates', () => ({ usePackagingRates: () => ({ rates: { Mains: 20 }, loading: false }) }));
+jest.mock('../../hooks/useOrderingState', () => ({ useOrderingState: jest.fn() }));
+jest.mock('../../services/foodOrderService', () => ({ placeOrder: jest.fn() }));
 
 global.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -22,6 +26,9 @@ beforeEach(() => {
   window.open = jest.fn(() => { calls.push('open'); });
   window.alert = jest.fn();
   onOrderComplete = jest.fn();
+  // online ordering switched off (or not deployed): the WhatsApp checkout
+  useOrderingState.mockReturnValue({ state: null, loading: false });
+  placeOrder.mockReset();
 });
 afterEach(() => { act(() => root.unmount()); el.remove(); });
 
@@ -109,4 +116,87 @@ test('a phone the café can’t call back on is caught before anything is sent',
   expect(el.querySelector('.co-error').textContent).toBe('A mobile number, 10 digits (or with the country code)');
   expect(saveWebsiteOrder).not.toHaveBeenCalled();
   expect(window.open).not.toHaveBeenCalled();
+});
+
+// ── Paying online (Mise OS Settings → Online orders on) ─────────────────────
+const OPEN = { enabled: true, open_now: true, open: '09:30', close: '21:00', closed_days: [2], reason: null };
+const refusal = (word, body) => Object.assign(new Error(word), { word, body: { error: word, ...body } });
+
+describe('paying online', () => {
+  const realLocation = window.location;
+  beforeEach(() => {
+    useOrderingState.mockReturnValue({ state: OPEN, loading: false });
+    delete window.location;
+    window.location = { assign: jest.fn() };
+  });
+  afterEach(() => { window.location = realLocation; });
+
+  test('sends what and how many, with the total shown, then goes to Razorpay — the bag stays until it is paid', async () => {
+    placeOrder.mockResolvedValue({ redirectUrl: 'https://rzp.io/i/x' });
+    mount();
+    // 2 × 320 + 2 × 20 packing = 680; GST 34 → 714
+    expect(el.querySelector('.co-submit').textContent).toBe('Pay ₹714.00 online');
+    fill();
+    await act(async () => { el.querySelector('.co-submit').click(); });
+    expect(placeOrder).toHaveBeenCalledWith({
+      lines: [{ recipe_id: 7, variation_id: null, qty: 2 }],
+      name: 'Asha', phone: '98400 00000', email: 'asha@example.com', address: '1 Test Road, Auroville',
+      distanceKm: 2.5, notes: '', expectedTotal: 714,
+    });
+    expect(window.location.assign).toHaveBeenCalledWith('https://rzp.io/i/x');
+    expect(window.open).not.toHaveBeenCalled();
+    expect(saveWebsiteOrder).not.toHaveBeenCalled();
+    expect(onOrderComplete).not.toHaveBeenCalled();
+  });
+
+  test('a price that changed is shown, and the next tap agrees to it', async () => {
+    placeOrder.mockRejectedValueOnce(refusal('price_changed', { bill: { subtotal: 700, packaging: 40, gst: 37, total: 777 } }));
+    placeOrder.mockResolvedValueOnce({ redirectUrl: 'https://rzp.io/i/y' });
+    mount();
+    fill();
+    await act(async () => { el.querySelector('.co-submit').click(); });
+    expect(el.querySelector('.co-pay-error').textContent).toMatch(/now ₹777\.00/);
+    expect(el.querySelector('.ftot .v').textContent).toBe('₹777.00');
+    expect(window.location.assign).not.toHaveBeenCalled();
+    await act(async () => { el.querySelector('.co-submit').click(); });
+    expect(placeOrder.mock.calls[1][0].expectedTotal).toBe(777);
+    expect(window.location.assign).toHaveBeenCalledWith('https://rzp.io/i/y');
+  });
+
+  test('a dish that can no longer be delivered is named', async () => {
+    placeOrder.mockRejectedValue(refusal('unavailable', { dishes: ['Millet bowl'] }));
+    mount();
+    fill();
+    await act(async () => { el.querySelector('.co-submit').click(); });
+    expect(el.querySelector('.co-pay-error').textContent).toMatch(/^Millet bowl can’t be delivered right now/);
+  });
+
+  test('when the payment page can’t be reached, nothing was charged — and WhatsApp is not offered', async () => {
+    placeOrder.mockRejectedValue(refusal('payment_unavailable'));
+    mount();
+    fill();
+    await act(async () => { el.querySelector('.co-submit').click(); });
+    expect(el.querySelector('.co-pay-error').textContent).toMatch(/Nothing was charged/);
+    expect(el.textContent).not.toMatch(/WhatsApp/);
+  });
+
+  test('outside the hours: the hours, and no way to order', () => {
+    useOrderingState.mockReturnValue({ state: { ...OPEN, open_now: false, reason: 'closed_day' }, loading: false });
+    mount();
+    expect(el.querySelector('.co-submit')).toBeNull();
+    expect(el.querySelector('.co-closed').textContent)
+      .toBe('We’re closed for orders today. We take them 9:30 am to 9 pm, every day except Tuesday.');
+    fill();
+    act(() => { el.querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
+    expect(placeOrder).not.toHaveBeenCalled();
+    expect(window.open).not.toHaveBeenCalled();
+  });
+
+  test('the server saying "closed" turns checkout to the hours', async () => {
+    placeOrder.mockRejectedValue(refusal('closed', { ordering: { ...OPEN, open_now: false, reason: 'after' } }));
+    mount();
+    fill();
+    await act(async () => { el.querySelector('.co-submit').click(); });
+    expect(el.querySelector('.co-closed').textContent).toMatch(/^We’ve stopped taking orders for today/);
+  });
 });
