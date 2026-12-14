@@ -973,6 +973,9 @@ describe('what organisers are told when the database refuses a change', () => {
   test('each refusal word reads as a plain sentence', () => {
     expect(hostErrorMessage({ message: 'cancelled_final' })).toBe('This event was cancelled, so it can’t change. Use Publish again to run it again.');
     expect(hostErrorMessage({ message: 'published_only_cancel' })).toBe('A live event can only be cancelled, not taken back.');
+    expect(hostErrorMessage({ message: 'started_time' })).toBe('It has already started, so its date and time can’t change now.');
+    expect(hostErrorMessage({ message: 'time_passed' })).toBe('That time has already passed. Choose a time still to come.');
+    expect(hostErrorMessage({ message: 'started' })).toBe('It has already started, so it can’t be cancelled here. Message us on WhatsApp.');
     expect(hostErrorMessage({ message: 'started' })).toBe('It has already started, so it can’t be cancelled here. Message us on WhatsApp.');
     expect(hostErrorMessage({ message: 'place_final' })).toBe('A cancelled place can’t be restored.');
     expect(hostErrorMessage({ message: 'price_locked' })).toBe('Guests have booked at this price, so it can’t change. To change it, cancel and publish again.');

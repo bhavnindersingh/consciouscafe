@@ -106,6 +106,8 @@ export const HOST_ERROR_COPY = {
   cancelled_final: 'This event was cancelled, so it can’t change. Use Publish again to run it again.',
   published_only_cancel: 'A live event can only be cancelled, not taken back.',
   started: 'It has already started, so it can’t be cancelled here. Message us on WhatsApp.',
+  started_time: 'It has already started, so its date and time can’t change now.',
+  time_passed: 'That time has already passed. Choose a time still to come.',
   place_final: 'A cancelled place can’t be restored.',
   price_locked: 'Guests have booked at this price, so it can’t change. To change it, cancel and publish again.',
 };
