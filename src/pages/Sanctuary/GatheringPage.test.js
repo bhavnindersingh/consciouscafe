@@ -7,6 +7,8 @@ import { getGathering, listSeriesDates, reservePlaces } from '../../services/san
 import { formatWhen, whenParts } from '../../utils/sanctuary';
 import { useAuth } from '../../context/AuthContext';
 import { useLocation } from 'react-router-dom';
+import { getPaymentState, payForPlaces, goToPayment } from '../../services/sanctuaryPayService';
+import { BookingError } from '../../services/wellnessService';
 
 const StateProbe = () => <pre id="probe">{JSON.stringify(useLocation().state)}</pre>;
 
@@ -17,6 +19,15 @@ jest.mock('../../services/sanctuaryService', () => ({
   imageUrl: (p) => (p ? `https://img.test/${p}` : ''),
   videoFileUrl: () => '',
 }));
+
+// paying online is off unless a test switches it on
+jest.mock('../../services/sanctuaryPayService', () => ({
+  getPaymentState: jest.fn(),
+  payForPlaces: jest.fn(),
+  goToPayment: jest.fn(),
+}));
+const PAY_OFF = { enabled: false, tax_rate: 5, hold_minutes: 10 };
+const PAY_ON = { enabled: true, tax_rate: 5, hold_minutes: 10 };
 
 // signed out unless a test says otherwise
 jest.mock('../../context/AuthContext', () => ({ useAuth: jest.fn(() => ({ user: null, loading: false })) }));
@@ -44,6 +55,8 @@ beforeEach(() => {
   sessionStorage.clear();
   getGathering.mockReset(); listSeriesDates.mockReset(); reservePlaces.mockReset();
   listSeriesDates.mockResolvedValue([]);
+  getPaymentState.mockReset(); payForPlaces.mockReset(); goToPayment.mockReset();
+  getPaymentState.mockResolvedValue(PAY_OFF);
   useAuth.mockImplementation(() => ({ user: null, loading: false }));
 });
 afterEach(() => { act(() => root.unmount()); el.remove(); });
@@ -396,4 +409,63 @@ test('one photo is shown as itself; several become a carousel, the cover first',
 test('no photo: no picture and no empty frame', async () => {
   await open(base);
   expect($('.sn-detail-img')).toBeNull();
+});
+
+describe('paying online for a paid event', () => {
+  const fill = () => act(() => {
+    type($('#sn-r-name'), 'Asha Rao'); type($('#sn-r-phone'), '9876543210'); type($('#sn-r-seats'), '2');
+  });
+
+  test('switched off, a paid event is paid at the venue, as before', async () => {
+    await open(base);
+    expect(text('.sn-panel-per')).toBe('per person, paid at the venue');
+    await start();
+    expect($('.sn-pay-total')).toBeNull();
+    expect(text('.sn-submit')).toBe('Reserve my place');
+  });
+
+  test('switched on: the total with tax, the email asked for, and off to Razorpay', async () => {
+    getPaymentState.mockResolvedValue(PAY_ON);
+    await open(base);
+    expect(text('.sn-panel-per')).toBe('per person, plus 5% tax, paid online when you reserve');
+    expect($$('.sn-glance-sub').map((e) => e.textContent)).toContain('per person, plus 5% tax, paid online when you reserve');
+    await start();
+    fill();
+    expect(text('.sn-pay-total strong')).toBe('₹1,050');
+    expect(text('.sn-pay-breakdown')).toBe('₹1,000 + ₹50 tax (5%)');
+    expect(text('.sn-submit')).toBe('Pay ₹1,050 and reserve');
+
+    await submit();   // no email yet
+    expect(payForPlaces).not.toHaveBeenCalled();
+    expect($$('.sn-err').map((e) => e.textContent)).toEqual(['Your email, so we can send your confirmation and receipt.']);
+
+    act(() => { type($('#sn-r-email'), 'asha@example.com'); });
+    payForPlaces.mockResolvedValue({ redirectUrl: 'https://rzp.io/i/evt' });
+    await submit();
+    expect(payForPlaces).toHaveBeenCalledWith({ offeringId: ID, name: 'Asha Rao', phone: '+919876543210', email: 'asha@example.com', seats: 2 });
+    expect(reservePlaces).not.toHaveBeenCalled();
+    expect(goToPayment).toHaveBeenCalledWith('https://rzp.io/i/evt');
+    expect(text('.sn-submit')).toBe('Opening payment…');
+  });
+
+  test('a refusal says why, nothing is charged, and the form stays', async () => {
+    getPaymentState.mockResolvedValue(PAY_ON);
+    await open(base);
+    await start();
+    fill();
+    act(() => { type($('#sn-r-email'), 'asha@example.com'); });
+    payForPlaces.mockRejectedValue(new BookingError('full', 409));
+    await submit();
+    expect(text('.sn-failure')).toBe('Not enough places left. Try fewer, or message us to join the waitlist.');
+    expect(goToPayment).not.toHaveBeenCalled();
+    expect(text('.sn-submit')).toBe('Pay ₹1,050 and reserve');
+  });
+
+  test('a free event is reserved as before, even when paying online is on', async () => {
+    getPaymentState.mockResolvedValue(PAY_ON);
+    await open({ ...base, price_inr: 0 });
+    await start();
+    expect($('.sn-pay-total')).toBeNull();
+    expect(text('.sn-submit')).toBe('Reserve my place');
+  });
 });

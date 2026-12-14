@@ -27,6 +27,7 @@ import EventCard from './EventCard';
 import PhotoFramer from './PhotoFramer';
 import AgreementDialog from './AgreementDialog';
 import { FACILITATOR_AGREEMENT } from '../../data/facilitatorAgreement';
+import usePaymentState from '../../hooks/usePaymentState';
 import './sanctuary.css';
 
 
@@ -985,6 +986,8 @@ function LaterDates({ check, plan, weekdays, addStatus, booked, current }) {
 }
 
 function Editor({ userId, hostName, place = '' }) {
+  // whether guests pay for a priced event online (Mise OS, Sanctuary → Payments): only the price hint changes
+  const payState = usePaymentState();
   const { gid } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
@@ -1613,7 +1616,7 @@ function Editor({ userId, hostName, place = '' }) {
 
           <Step title="Price and places">
             <div className="sn-grid2">
-              <Field label="Price per person (optional)" error={errors.price} hint="Blank if it’s free. Guests pay at the venue." htmlFor="sn-e-price">
+              <Field label="Price per person (optional)" error={errors.price} hint={payState?.enabled ? `Blank if it’s free. Guests pay online when they reserve${Number(payState.tax_rate) > 0 ? `, with ${Number(payState.tax_rate)}% tax added` : ''}.` : 'Blank if it’s free. Guests pay at the venue.'} htmlFor="sn-e-price">
                 <span className="sn-money">
                   <span aria-hidden="true">₹</span>
                   <input id="sn-e-price" type="number" min="0" step="1" inputMode="decimal" value={form.price} onChange={set('price')} onBlur={blurCheck('price')} />

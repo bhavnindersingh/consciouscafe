@@ -167,7 +167,7 @@ export function kindLabel(kind, plural = false) {
 export const filterByKind = (items, kind) =>
   kind === 'all' ? items : items.filter((o) => o.kind === kind);
 
-/** 'Free' for null/0, else '₹2,500'. Display only — nothing is paid online. */
+/** 'Free' for null/0, else '₹2,500'. Display only: what is charged online is the database's (utils/sanctuaryPay.js). */
 export function priceLabel(price) {
   const n = Number(price);
   if (price === null || price === undefined || price === '' || !Number.isFinite(n) || n === 0) return 'Free';

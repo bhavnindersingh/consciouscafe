@@ -36,6 +36,8 @@ jest.mock('../../services/sanctuaryService', () => ({
   listSeries: jest.fn(),
 }));
 jest.mock('../../context/AuthContext', () => ({ useAuth: jest.fn() }));
+// paying online off, as before (and no database call from a test)
+jest.mock('../../services/sanctuaryPayService', () => ({ getPaymentState: () => Promise.resolve({ enabled: false, tax_rate: 5, hold_minutes: 10 }) }));
 // the framing tool's browser half (decode, canvas): jsdom has neither
 // (their behaviour is set in beforeEach: this project's jest resets mocks before every test)
 jest.mock('./framePhoto', () => ({ loadPhoto: jest.fn(), exportFrame: jest.fn() }));

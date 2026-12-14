@@ -14,6 +14,9 @@ import { GoogleButton } from './SignInCard';
 import { useAccountPrefill } from '../../hooks/useAccountPrefill';
 import { useAuth } from '../../context/AuthContext';
 import SignedInAs from '../../components/auth/SignedInAs';
+import usePaymentState from '../../hooks/usePaymentState';
+import { payForPlaces, goToPayment } from '../../services/sanctuaryPayService';
+import { paysOnline, perPersonNote, paidTotals, totalBreakdown, payErrorMessage, rupees } from '../../utils/sanctuaryPay';
 import './sanctuary.css';
 
 const WHATSAPP_URL = 'https://wa.me/918754561269';
@@ -49,8 +52,13 @@ export const googleReturn = {
  * it: { to: 'head' } (they pressed Reserve — focus its heading, so a phone's
  * keyboard doesn't cover the Google button) or { to: 'field' } (back from
  * Google — the first field still empty, usually the phone).
+ *
+ * `pay` (the payment state) when the event is paid for online: then the email
+ * is needed (confirmation and receipt), the total is shown, and submitting
+ * holds the places and goes to Razorpay; the place is made once it's paid
+ * (sanctuary-pay, then /sanctuary/paid).
  */
-function RsvpForm({ gathering, onDone, ask, panel }) {
+function RsvpForm({ gathering, onDone, ask, panel, pay }) {
   const maxSeats = gathering.capacity == null ? LIMITS.seatsPerRsvp : Math.min(LIMITS.seatsPerRsvp, gathering.seats_left);
   const [form, setForm] = useState({ name: '', phone: '', email: '', seats: 1 });
   // Signed in: the account's email, fixed, so the place shows under Your
@@ -64,7 +72,15 @@ function RsvpForm({ gathering, onDone, ask, panel }) {
   const [busy, setBusy] = useState(false);
   const head = useRef(null);
   // blur-first: a field is checked when it's left, and its error goes as soon as it's edited
-  const { errors, blur, clear, all } = useFieldErrors((f) => validateRsvp(f, maxSeats), form);
+  const { errors, blur, clear, all } = useFieldErrors((f) => {
+    const checked = validateRsvp(f, maxSeats);
+    // paying online: the email is where the confirmation and receipt go (a signed-in account's is used)
+    if (pay && !accountEmail && !checked.errors.email && !checked.value.email) {
+      checked.errors.email = 'Your email, so we can send your confirmation and receipt.';
+    }
+    return checked;
+  }, form);
+  const totals = pay ? paidTotals(gathering.price_inr, form.seats, pay.tax_rate) : null;
   const set = (k) => (e) => { setForm((f) => ({ ...f, [k]: e.target.value })); clear(k); };
 
   const formRef = useRef(form);
@@ -89,6 +105,16 @@ function RsvpForm({ gathering, onDone, ask, panel }) {
     if (Object.keys(errs).length) { document.getElementById(`sn-r-${Object.keys(errs)[0]}`)?.focus(); return; }
     if (accountEmail) value.email = accountEmail;
     setBusy(true);
+    if (pay) {
+      try {
+        const res = await payForPlaces({ offeringId: gathering.id, ...value });
+        goToPayment(res.redirectUrl);   // stays busy: the page is leaving for Razorpay
+      } catch (err) {
+        setFailure(payErrorMessage(err));
+        setBusy(false);
+      }
+      return;
+    }
     try {
       const res = await reservePlaces({ offeringId: gathering.id, ...value });
       onDone({ ...value, seatsLeft: res?.seats_left ?? null });
@@ -117,7 +143,7 @@ function RsvpForm({ gathering, onDone, ask, panel }) {
         <input id="sn-r-phone" onBlur={blur('phone')} type="tel" inputMode="tel" autoComplete="tel" placeholder="+91" value={form.phone} onChange={set('phone')} />
       </Field>
       {authLoading ? null : accountEmail ? <SignedInAs email={accountEmail} /> : (
-        <Field label="Email (optional)" error={errors.email} hint="We’ll send your confirmation and a reminder here. Sign in with this email any time to see the booking under Your account." htmlFor="sn-r-email">
+        <Field label={pay ? 'Email' : 'Email (optional)'} error={errors.email} hint={pay ? 'Your confirmation, receipt and a reminder go here. Sign in with this email any time to see the booking under Your account.' : 'We’ll send your confirmation and a reminder here. Sign in with this email any time to see the booking under Your account.'} htmlFor="sn-r-email">
           <input id="sn-r-email" onBlur={blur('email')} type="email" autoComplete="email" value={form.email} onChange={set('email')} maxLength={LIMITS.emailMax} />
         </Field>
       )}
@@ -128,10 +154,21 @@ function RsvpForm({ gathering, onDone, ask, panel }) {
           ))}
         </select>
       </Field>
+      {totals && (
+        <p className="sn-pay-total" aria-live="polite">
+          <span>To pay</span> <strong>{rupees(totals.totalPaise)}</strong>
+          <span className="sn-pay-breakdown">{totalBreakdown(gathering.price_inr, form.seats, pay.tax_rate)}</span>
+        </p>
+      )}
       {failure && <p className="sn-failure" role="alert">{failure}</p>}
       <button type="submit" className="btn forest sn-submit" disabled={busy}>
-        {busy ? 'Reserving…' : 'Reserve my place'} 
+        {pay
+          ? (busy ? 'Opening payment…' : `Pay ${rupees(totals.totalPaise)} and reserve`)
+          : (busy ? 'Reserving…' : 'Reserve my place')}
       </button>
+      {pay && (
+        <p className="sn-fine">You pay on Razorpay’s secure page. Your places are held for {pay.hold_minutes || 10} minutes while you pay. If the event is cancelled, you get a full refund.</p>
+      )}
       <p className="sn-fine">Your number is shared only with the organiser.</p>
     </form>
   );
@@ -208,6 +245,7 @@ const GatheringPage = () => {
   // The organiser looking at their own event (a host's id is their sign-in id)
   // gets their own words for it; everyone else, the public page as it is.
   const { user } = useAuth();
+  const payState = usePaymentState();
   const [g, setG] = useState(undefined); // undefined = loading, null = not found
   const [error, setError] = useState(null);
   const [done, setDone] = useState(null);
@@ -269,6 +307,7 @@ const GatheringPage = () => {
   const when = formatWhen(g.starts_at, g.ends_at);
   const w = whenParts(g.starts_at, g.ends_at);
   const free = isFree(g.price_inr);
+  const pay = paysOnline(g, payState) ? payState : null;
   const kind = kindLabel(g.kind).toLowerCase() || 'event';
   // A weekly class is known as one from the start (series_id), so its row is drawn
   // with the page and nothing below it moves; the dates fill in when they arrive.
@@ -416,7 +455,7 @@ const GatheringPage = () => {
               <dt>Price</dt>
               <dd className="sn-detail-price">
                 <span className="sn-glance-main">{free ? 'Free' : priceLabel(g.price_inr)}</span>
-                {!free && <span className="sn-glance-sub">per person, paid at the venue</span>}
+                {!free && <span className="sn-glance-sub">{perPersonNote(g, payState)}</span>}
               </dd>
             </div>
             <div className="is-narrow">
@@ -456,7 +495,7 @@ const GatheringPage = () => {
           <p className="sn-panel-when">{when}</p>
           <div className="sn-panel-price">
             <span className="sn-price">{free ? 'Free' : priceLabel(g.price_inr)}</span>
-            {!free && <span className="sn-panel-per">per person, paid at the venue</span>}
+            {!free && <span className="sn-panel-per">{perPersonNote(g, payState)}</span>}
           </div>
           {booking && (
             <div className="sn-panel-places">
@@ -494,6 +533,7 @@ const GatheringPage = () => {
                   gathering={g}
                   ask={ask}
                   panel={panel}
+                  pay={pay}
                   onDone={(d) => {
                     setDone(d);
                     // the RPC returns what is left after this booking
@@ -503,7 +543,9 @@ const GatheringPage = () => {
               ) : (
                 <div className="sn-panel-start">
                   <button type="button" className="btn forest sn-submit" onClick={reserve}>Reserve a place</button>
-                  <p className="sn-fine">We’ll ask for your name and phone number. No account needed.</p>
+                  <p className="sn-fine">{pay
+                    ? 'We’ll ask for your name, phone number and email, then you pay online. No account needed.'
+                    : 'We’ll ask for your name and phone number. No account needed.'}</p>
                 </div>
               )
             ) : (

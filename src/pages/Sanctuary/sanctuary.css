@@ -1353,3 +1353,8 @@ button.sn-cal-day { cursor: pointer;  }
 }
 @keyframes snSheetIn { from { transform: translateY(100%); } to { transform: none; } }
 @keyframes snFadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+/* Paying online for a paid event: the total above the button (GatheringPage RsvpForm). */
+.sn-pay-total { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 4px 0 12px; }
+.sn-pay-total strong { font-size: 1.25rem; }
+.sn-pay-breakdown { flex-basis: 100%; font-size: 0.875rem; color: var(--ink-mute); }

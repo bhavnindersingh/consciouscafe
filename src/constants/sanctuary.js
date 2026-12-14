@@ -90,6 +90,7 @@ export const RSVP_ERROR_COPY = {
   too_many: 'This number already holds several reservations today. Message us if you need more.',
   already_booked: 'This phone number already has a place reserved for this one.',
   full: 'Not enough places left. Try fewer, or message us to join the waitlist.',
+  payment_required: 'This one is now paid online. Reload the page to reserve and pay.',
 };
 
 // What a host reads when email sign-in refuses — keyed by authErrorKind().

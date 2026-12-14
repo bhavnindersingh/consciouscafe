@@ -38,6 +38,7 @@ const HostProfilePage = lazy(() => import("./pages/Sanctuary/HostProfilePage"));
 // Ice bath & Ayurvedic sauna — paid slots (Razorpay); the return page is where Razorpay sends the guest back.
 const RestorePage = lazy(() => import("./pages/Wellness/RestorePage"));
 const BookedPage = lazy(() => import("./pages/Wellness/BookedPage"));
+const PaidPage = lazy(() => import("./pages/Sanctuary/PaidPage"));
 // Where Razorpay sends a guest back after paying for a delivery order
 const OrderPlacedPage = lazy(() => import("./pages/Order/OrderPlacedPage"));
 // Your account — anyone who booked or ordered signs in to see it.
@@ -139,6 +140,7 @@ function AppContent() {
           {/* Booking the ice bath / sauna — above /sanctuary/:id, which is a uuid route */}
           <Route path="/sanctuary/restore" element={<RestorePage />} />
           <Route path="/sanctuary/restore/booked" element={<BookedPage />} />
+          <Route path="/sanctuary/paid" element={<PaidPage />} />
           <Route path="/sanctuary/:id" element={<GatheringPage />} />
           {/* The old facilitator dashboard (its tables never existed in this project) */}
           <Route path="/request-facilitator-access" element={<Navigate to="/sanctuary/host" replace />} />
