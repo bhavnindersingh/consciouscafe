@@ -94,7 +94,7 @@ const titleCase = (slug = '') => slug.replace(/-/g, ' ').replace(/\b\w/g, l => l
 const FAQS = [
   { q: 'Is Conscious Cafe vegetarian and vegan?', a: 'Yes — our entire menu is vegetarian, with a large selection of vegan dishes clearly labelled. Everything is plant-forward and made in-house with consciously sourced, non-processed ingredients.' },
   { q: 'Where is Conscious Cafe located?', a: "We're at Kavas Yoga Retreat on Kuilapalayam Main Road (Auroville Road), Auroville, Tamil Nadu 605101 — a short drive from Pondicherry." },
-  { q: 'What are your opening hours?', a: "We're open Wednesday to Monday, 9:30am to 9:00pm, and closed on Tuesdays." },
+  { q: 'What are your opening hours?', a: "We're open Wednesday to Monday, 9:30am to 9:30pm (last order at 9:30pm), and closed on Tuesdays." },
   { q: 'Do you offer food delivery in Auroville?', a: 'Yes — we deliver fresh vegetarian & vegan meals across Auroville and nearby areas. You can order online through our website.' },
   { q: 'Do I need a reservation?', a: "No reservation is needed — walk in any time during opening hours and we'll find you a seat." },
 ];
@@ -128,7 +128,7 @@ const STATIC_ROUTES = [
   // here, since a static /contact.html would shadow the (non-forced) redirect.
   { path: '/visit', priority: '0.7', changefreq: 'monthly',
     title: 'Visit & Contact Us — Location, Hours & Sanctuary | Conscious Cafe Auroville',
-    description: 'Visit Conscious Cafe at Kavas Yoga Retreat, Auroville Road. Address, map, directions, hours, phone and email — plus the sanctuary: ice bath, sauna and yogashala. Open Wed–Mon, 9:30am–9pm.' },
+    description: 'Visit Conscious Cafe at Kavas Yoga Retreat, Auroville Road. Address, map, directions, hours, phone and email — plus the sanctuary: ice bath, sauna and yogashala. Open Wed–Mon, 9:30am–9:30pm.' },
   // The calendar changes as hosts publish; individual /sanctuary/:id pages are
   // client-rendered (they come and go) and are not prerendered or listed here.
   { path: '/sanctuary', priority: '0.7', changefreq: 'daily',

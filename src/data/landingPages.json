@@ -20,7 +20,7 @@
     "highlights": ["Mezze Platter", "Avocado Toast with Egg", "Mushroom Alfredo Pasta", "Tokyo Katsu Bowl", "Burrata Bruschetta", "Tres Leches"],
     "faqs": [
       { "q": "Is Conscious Cafe fully vegetarian?", "a": "Yes — the entire menu is vegetarian. A large portion is also vegan, and every dish that contains egg or dairy is clearly labelled." },
-      { "q": "Where is the restaurant?", "a": "On Kuilapalayam Main Road (Auroville Road), Auroville, Tamil Nadu 605101 — a short drive from Pondicherry. Open Wednesday to Monday, 9:30am–9pm." }
+      { "q": "Where is the restaurant?", "a": "On Kuilapalayam Main Road (Auroville Road), Auroville, Tamil Nadu 605101 — a short drive from Pondicherry. Open Wednesday to Monday, 9:30am–9:30pm." }
     ],
     "relatedPages": ["vegan-restaurant-auroville", "healthy-breakfast-auroville", "best-cafe-auroville"],
     "menuCta": { "label": "See the full menu", "to": "/menu" }
@@ -184,13 +184,13 @@
       ] },
       { "heading": "Find us on Auroville Road", "body": [
         "We're on Kuilapalayam Main Road, a short drive from Pondicherry and minutes from the Visitor Centre. Walk-ins are always welcome.",
-        "Open Wednesday to Monday, 9:30am to 9pm — closed Tuesdays."
+        "Open Wednesday to Monday, 9:30am to 9:30pm — closed Tuesdays."
       ] }
     ],
     "highlights": ["Mezze Platter", "Avocado Toast", "Alphonso Mango Kombucha", "Iced Matcha Latte", "San Sebastian", "Goodness Bowl"],
     "faqs": [
       { "q": "What makes Conscious Cafe different?", "a": "It's a fully vegetarian, plant-forward cafe where coffee, kombucha, juice, food and patisserie are all made in-house from consciously sourced ingredients — in a courtyard setting under the trees." },
-      { "q": "Where is it and when are you open?", "a": "Kuilapalayam Main Road (Auroville Road), Auroville, Tamil Nadu — open Wednesday to Monday, 9:30am to 9pm, closed Tuesdays." }
+      { "q": "Where is it and when are you open?", "a": "Kuilapalayam Main Road (Auroville Road), Auroville, Tamil Nadu — open Wednesday to Monday, 9:30am to 9:30pm, closed Tuesdays." }
     ],
     "relatedPages": ["specialty-coffee-auroville", "vegetarian-restaurant-auroville", "kombucha-auroville"],
     "menuCta": { "label": "Explore the menu", "to": "/menu" }

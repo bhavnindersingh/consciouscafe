@@ -15,7 +15,8 @@ const Reveal = ({ children, className = '', delay = 0, as: Tag = 'div', style })
 const HERO_IMG = "images/menu-photos/food/Mezze Platter.JPG";
 
 const HOURS = [
-  { d: 'Mon, Wed — Sun', h: '9:30 — 21:00' },
+  { d: 'Mon, Wed — Sun', h: '9:30 — 21:30' },
+  { d: 'Last order', h: '21:30' },
   { d: 'Tuesday', h: 'Closed' },
 ];
 

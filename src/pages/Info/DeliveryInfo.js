@@ -28,7 +28,8 @@ const AREAS = [
 ];
 
 const HOURS = [
-  { d: 'Mon, Wed — Sun', h: '9:30 — 21:00' },
+  { d: 'Mon, Wed — Sun', h: '9:30 — 21:30' },
+  { d: 'Last order', h: '21:30' },
   { d: 'Tuesday', h: 'Closed' },
 ];
 

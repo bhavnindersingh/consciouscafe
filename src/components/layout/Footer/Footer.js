@@ -34,7 +34,7 @@ const Footer = () => {
           <div className="col-label">Visit</div>
           <p className="line">Kuilapalayam Main Road</p>
           <p className="line">Auroville Road, Tamil Nadu 605101</p>
-          <p className="line ft-hours">9:30 am to 9 pm, every day but Tuesday</p>
+          <p className="line ft-hours">9:30 am to 9:30 pm, every day but Tuesday</p>
           <a className="ft-arrow" href={maps.directions} target="_blank" rel="noopener noreferrer">Get directions</a>
         </div>
 

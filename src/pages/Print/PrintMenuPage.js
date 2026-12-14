@@ -196,7 +196,7 @@ function backHTML(main) {
     <div class="pm-bk-grid">
       <div class="pm-bk-block">
         <div class="pm-bk-lbl">Hours</div>
-        <div class="pm-bk-row"><span>Mon, Wed — Sun</span><span class="pm-bd"></span><span>9:30 — 21:00</span></div>
+        <div class="pm-bk-row"><span>Mon, Wed — Sun</span><span class="pm-bd"></span><span>9:30 — 21:30</span></div>
         <div class="pm-bk-row"><span>Tuesday</span><span class="pm-bd"></span><span>Closed</span></div>
       </div>
       <div class="pm-bk-block">

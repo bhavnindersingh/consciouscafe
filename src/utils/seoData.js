@@ -38,13 +38,13 @@ export const siteConfig = {
     // pointed at Crown Road / Harmony Centre, ~1.3 km inside the township.)
     geo: { lat: 11.99256, lng: 79.817522 },
     hours: {
-      monday: '9:30 AM - 9:00 PM',
+      monday: '9:30 AM - 9:30 PM',
       tuesday: 'closed',
-      wednesday: '9:30 AM - 9:00 PM',
-      thursday: '9:30 AM - 9:00 PM',
-      friday: '9:30 AM - 9:00 PM',
-      saturday: '9:30 AM - 9:00 PM',
-      sunday: '9:30 AM - 9:00 PM',
+      wednesday: '9:30 AM - 9:30 PM',
+      thursday: '9:30 AM - 9:30 PM',
+      friday: '9:30 AM - 9:30 PM',
+      saturday: '9:30 AM - 9:30 PM',
+      sunday: '9:30 AM - 9:30 PM',
     },
     cuisine: ['Organic', 'Healthy', 'Vegetarian', 'Vegan', 'Continental', 'Local', 'Sustainable'],
     priceRange: '₹₹',
@@ -109,7 +109,7 @@ export const pageData = {
   // /contact 301s here — its keywords are folded in below.
   visit: {
     title: 'Visit & Contact Us — Location, Hours & Sanctuary | Conscious Cafe Auroville',
-    description: 'Visit Conscious Cafe at Kavas Yoga Retreat, Auroville Road. Address, map, directions, hours, phone and email — plus the sanctuary: ice bath, sauna and yogashala. Open Wed–Mon, 9:30am–9pm.',
+    description: 'Visit Conscious Cafe at Kavas Yoga Retreat, Auroville Road. Address, map, directions, hours, phone and email — plus the sanctuary: ice bath, sauna and yogashala. Open Wed–Mon, 9:30am–9:30pm.',
     keywords: 'conscious cafe location, conscious cafe contact, auroville restaurant address, auroville restaurant directions, kavas yoga retreat, contact details, cafe hours auroville, reservations auroville, ice bath sauna auroville, yogashala',
   },
   delivery: {
@@ -219,7 +219,7 @@ export const FAQS = [
   },
   {
     q: 'What are your opening hours?',
-    a: "We're open Wednesday to Monday, 9:30am to 9:00pm, and closed on Tuesdays.",
+    a: "We're open Wednesday to Monday, 9:30am to 9:30pm (last order at 9:30pm), and closed on Tuesdays.",
   },
   {
     q: 'Do you offer food delivery in Auroville?',
