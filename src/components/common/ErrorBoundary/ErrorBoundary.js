@@ -42,7 +42,7 @@ class ErrorBoundary extends React.Component {
             Something interrupted us.
           </h2>
           <p style={{ color: 'var(--ink-mute, #777)', maxWidth: '40ch' }}>
-            The page didn’t load fully — usually a brief hiccup or a fresh update. A reload should put it right.
+            The page didn’t load fully. It’s usually a brief hiccup or a fresh update. A reload should put it right.
           </p>
           <button
             type="button"

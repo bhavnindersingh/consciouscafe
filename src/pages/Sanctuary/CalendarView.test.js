@@ -41,7 +41,7 @@ test('nothing opens by itself; a day opens its pop-up, and Escape puts focus bac
   expect(rows).toHaveLength(2);
   expect(rows[0].getAttribute('href')).toBe('/sanctuary/a');
   expect(rows[0].textContent).toContain('Morning Hatha');
-  expect(rows[0].textContent).toContain('7 – 8:15 am');
+  expect(rows[0].textContent).toContain('7 to 8:15 am');
   expect(rows[0].textContent).not.toMatch(/\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d/); // time only — the day is the heading
   expect(document.activeElement.className).toBe('sn-pop-close');
 

@@ -10,7 +10,7 @@ const sections = [
     body: (
       <p>
         By visiting Conscious Café, ordering from us, booking a wellness session, or using
-        our website, you agree to these terms. Please read them — they explain what you can
+        our website, you agree to these terms. Please read them. They explain what you can
         expect from us and what we ask of you.
       </p>
     ),
@@ -22,11 +22,11 @@ const sections = [
       <>
         <p>Conscious Café is a vegetarian café and wellness space near Auroville. Our offerings include:</p>
         <ul>
-          <li><strong>Dining</strong> — vegetarian and vegan food, specialty coffee, and house-made drinks, served in the café.</li>
-          <li><strong>Takeaway and delivery</strong> — available within our local service area.</li>
-          <li><strong>Wellness sessions</strong> — ice bath (cold therapy), sauna (heat therapy) and yogashala (yoga) sessions.</li>
-          <li><strong>Community space</strong> — a space for workshops, events and gatherings.</li>
-          <li><strong>Workshops and events</strong> — hosted by us and by visiting facilitators.</li>
+          <li><strong>Dining</strong>: vegetarian and vegan food, specialty coffee, and house-made drinks, served in the café.</li>
+          <li><strong>Takeaway and delivery</strong>: available within our local service area.</li>
+          <li><strong>Wellness sessions</strong>: ice bath (cold therapy), sauna (heat therapy) and yogashala (yoga) sessions.</li>
+          <li><strong>Community space</strong>: a space for workshops, events and gatherings.</li>
+          <li><strong>Workshops and events</strong>: hosted by us and by visiting facilitators.</li>
         </ul>
         <p>Availability of menu items, sessions and events can change with the season, demand and staffing.</p>
       </>
@@ -66,11 +66,11 @@ const sections = [
         <p>
           We deliver within 6 km of the café, and delivery within that distance is free. Our
           delivery partner brings your order; estimated times are guidance rather than a
-          guarantee — preparation time, weather and traffic can affect them.
+          guarantee: preparation time, weather and traffic can affect them.
         </p>
         <p>
           We use eco-friendly packaging where we can, and a packaging charge applies per
-          dish on delivery and takeaway orders — it is itemised on your bill at checkout,
+          dish on delivery and takeaway orders. It is itemised on your bill at checkout,
           before GST. Some items, such as cold-pressed juices, are best enjoyed soon after
           delivery.
         </p>
@@ -120,7 +120,7 @@ const sections = [
           notice if your plans change so we can offer the space to someone else.
         </p>
         <ul>
-          <li>An order can be cancelled, and is refunded in full, until we have begun preparing it. A delivery order paid on this website can’t be changed once paid — see Ordering and payment above.</li>
+          <li>An order can be cancelled, and is refunded in full, until we have begun preparing it. A delivery order paid on this website can’t be changed once paid (see Ordering and payment above).</li>
           <li>Some events and group bookings have their own terms, which we will share when you book.</li>
         </ul>
         <p>If something is not right with your order or experience, contact us and we will make it right.</p>
@@ -250,7 +250,7 @@ const TermsOfService = () => {
         updated="12 December 2026"
         intro={
           <p>
-            These terms cover how we serve you — in the café, online, and across our wellness
+            These terms cover how we serve you: in the café, online, and across our wellness
             sessions, workshops and events. They are written plainly so you know where you
             stand when you visit or order.
           </p>

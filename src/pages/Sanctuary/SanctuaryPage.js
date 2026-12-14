@@ -180,7 +180,7 @@ const SanctuaryPage = () => {
             </p>
             <p>
               Search looks at titles, descriptions, places and organisers
-              {away.length ? ' — Linda’s curation, below, has something that does' : shownOrganisers.length ? ' — the organisers it found are above' : ''}.
+              {away.length ? '. Linda’s curation, below, has something that does' : shownOrganisers.length ? '. The organisers it found are above' : ''}.
             </p>
             <button className="btn" onClick={() => setQuery('')}>Clear search</button>
           </div>
@@ -189,7 +189,7 @@ const SanctuaryPage = () => {
             <p className="sn-empty-h">
               {kind === 'all' ? 'The calendar is quiet for now.' : `No ${FILTERS.find((f) => f.value === kind).plural.toLowerCase()} on the calendar yet.`}
             </p>
-            <p>New events appear here as organisers add them{away.length && kind === 'all' ? ' — meanwhile, see what’s on around Auroville below' : ' — or bring one of your own'}.</p>
+            <p>New events appear here as organisers add them{away.length && kind === 'all' ? '. Meanwhile, see what’s on around Auroville below' : ', or bring one of your own'}.</p>
             {kind !== 'all'
               ? <button className="btn" onClick={() => setKind('all')}>See everything</button>
               : <button className="btn" onClick={() => navigate('/sanctuary/host')}>Become an organiser</button>}
@@ -215,7 +215,7 @@ const SanctuaryPage = () => {
         <div className="sn-band-inner">
           <Reveal as="h2" className="display">Teach, make or gather people? Organise it with us.</Reveal>
           <Reveal delay={2} as="p" className="lede">
-            A class, a weekend workshop, a sound circle — in the Sanctuary, or at your own space around
+            A class, a weekend workshop, a sound circle: in the Sanctuary, or at your own space around
             Auroville for Linda’s curation. Sign in, make your organiser profile, and send us your events;
             the Conscious team looks at each one before it goes live.
           </Reveal>

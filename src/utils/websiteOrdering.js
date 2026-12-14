@@ -91,7 +91,7 @@ export function foodOrderFromReturn(params) {
 export function orderErrorMessage(word, { dishes, total } = {}) {
   switch (word) {
     case 'price_changed':
-      return `A price has changed since these went into your bag — the total is now ₹${Number(total).toFixed(2)}. Tap pay again to go ahead.`;
+      return `A price has changed since these went into your bag. The total is now ₹${Number(total).toFixed(2)}. Tap pay again to go ahead.`;
     case 'unavailable':
       return `${(dishes || []).join(', ') || 'Something in your bag'} can’t be delivered right now. Take it out of your bag to go ahead.`;
     case 'too_many':
@@ -101,7 +101,7 @@ export function orderErrorMessage(word, { dishes, total } = {}) {
     case 'closed':
       return null; // checkout shows the hours instead
     default:
-      return 'We couldn’t reach the payment page. Nothing was charged — try again in a minute, or call us.';
+      return 'We couldn’t reach the payment page. Nothing was charged. Try again in a minute, or call us.';
   }
 }
 

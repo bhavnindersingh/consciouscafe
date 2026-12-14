@@ -32,7 +32,7 @@ const Hero = () => {
       <div className="hero-inner">
         <div style={{ maxWidth: 1500, margin: '0 auto', width: '100%' }}>
           <h1 className="display reveal">A café and a sanctuary, one slow place.</h1>
-          <p className="hero-sub">A plant-led kitchen on Auroville Road and, beside it, a place to move, sit still and restore — with classes and evenings on the calendar.</p>
+          <p className="hero-sub">A plant-led kitchen on Auroville Road and, beside it, a place to move, sit still and restore, with classes and evenings on the calendar.</p>
           <div className="hero-cta">
             <button className="btn on-dark solid-light" onClick={() => navigate('/menu')}>See the menu</button>
             <button className="tlink on-dark" onClick={() => navigate('/sanctuary')}>See what’s on at the Sanctuary</button>

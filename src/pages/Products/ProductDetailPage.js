@@ -87,7 +87,7 @@ const ProductDetailPage = ({ products = [], onAddToCart, loading = false }) => {
     // Genuinely unknown slug: a real not-found, kept out of the index.
     return (
       <>
-        <SEO title="Dish not found — Conscious Cafe Auroville" url={`/product/${productId}`} noIndex />
+        <SEO title="Dish not found | Conscious Cafe Auroville" url={`/product/${productId}`} noIndex />
         <div style={{ padding: 'clamp(120px,18vh,200px) var(--gutter) 80px', maxWidth: 760 }}>
           <h1 className="display" style={{ fontSize: 'var(--fs-display)', margin: '0 0 16px' }}>This dish isn’t on the menu.</h1>
           <p className="lede" style={{ margin: '0 0 28px' }}>It may have gone with the season, or the link is incomplete.</p>
@@ -104,8 +104,8 @@ const ProductDetailPage = ({ products = [], onAddToCart, loading = false }) => {
   return (
     <div className="dish-view-wrap">
       <SEO
-        title={`${product.name} — Conscious Cafe Auroville`}
-        description={product.description || `${product.name} — a consciously made dish at Conscious Cafe Auroville.`}
+        title={`${product.name} | Conscious Cafe Auroville`}
+        description={product.description || `${product.name}, a consciously made dish at Conscious Cafe Auroville.`}
         url={`/product/${productId}`}
         image={product.image}
         type="product"

@@ -122,7 +122,7 @@ function drinksCoverHTML(meta, cats, catCounts) {
       <div class="pm-cv-mid">
         <div class="pm-cv-eyebrow">The Drinks List</div>
         <div class="pm-cv-title">Drinks<em>.</em></div>
-        <p class="pm-cv-sub">Pressed, brewed &amp; poured — plant-led and unhurried, from cold-pressed juices to small-batch coffee.</p>
+        <p class="pm-cv-sub">Pressed, brewed &amp; poured: plant-led and unhurried, from cold-pressed juices to small-batch coffee.</p>
       </div>
       <div class="pm-cv-foot">
         <div class="pm-cv-craft">
@@ -192,11 +192,11 @@ function backHTML(main) {
       <div class="pm-bk-word">Conscious Café</div>
       <div class="pm-bk-loc">Auroville Road · Pondicherry · Tamil Nadu</div>
     </div>
-    <p class="pm-bk-lead">Made with intention, <em>served with care</em> — thank you for sitting a while.</p>
+    <p class="pm-bk-lead">Made with intention, <em>served with care</em>. Thank you for sitting a while.</p>
     <div class="pm-bk-grid">
       <div class="pm-bk-block">
         <div class="pm-bk-lbl">Hours</div>
-        <div class="pm-bk-row"><span>Mon, Wed — Sun</span><span class="pm-bd"></span><span>9:30 — 21:30</span></div>
+        <div class="pm-bk-row"><span>Mon, Wed to Sun</span><span class="pm-bd"></span><span>9:30 to 21:30</span></div>
         <div class="pm-bk-row"><span>Tuesday</span><span class="pm-bd"></span><span>Closed</span></div>
       </div>
       <div class="pm-bk-block">
@@ -212,7 +212,7 @@ function backHTML(main) {
       <div class="pm-bk-block">
         <div class="pm-bk-lbl">Good to know</div>
         <p>Walk-ins always welcome. For large groups a quick message helps us hold the right space.</p>
-        <p>Ask our team about the Conscious loyalty card — a little thank-you for returning.</p>
+        <p>Ask our team about the Conscious loyalty card, a little thank-you for returning.</p>
       </div>
     </div>
     <div class="pm-bk-allergen">

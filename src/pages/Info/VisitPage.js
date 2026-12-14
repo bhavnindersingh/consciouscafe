@@ -15,7 +15,7 @@ const Reveal = ({ children, className = '', delay = 0, as: Tag = 'div', style })
 const HERO_IMG = "images/menu-photos/food/Mezze Platter.JPG";
 
 const HOURS = [
-  { d: 'Mon, Wed — Sun', h: '9:30 — 21:30' },
+  { d: 'Mon, Wed to Sun', h: '9:30 to 21:30' },
   { d: 'Last order', h: '21:30' },
   { d: 'Tuesday', h: 'Closed' },
 ];
@@ -52,7 +52,7 @@ const VisitPage = () => {
         <div className="visit-hero-inner">
           <div style={{ maxWidth: 1500, margin: '0 auto', width: '100%' }}>
             <h1 className="display reveal">Come sit<br />a while.</h1>
-            <p className="hero-sub reveal">An open courtyard under the trees — slow mornings, long lunches, and a kitchen that never rushes you out.</p>
+            <p className="hero-sub reveal">An open courtyard under the trees: slow mornings, long lunches, and a kitchen that never rushes you out.</p>
           </div>
         </div>
       </header>

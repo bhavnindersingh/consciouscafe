@@ -363,8 +363,8 @@ const Checkout = ({ isOpen, onClose, cartItems = [], onOrderComplete }) => {
                 </button>
                 <p className="co-note">
                   {packagingPending
-                    ? "Packaging for delivery is charged per dish and will be added when we confirm, so the total above is not yet final. Your order is sent via WhatsApp — we'll confirm availability and arrange delivery."
-                    : "Delivery orders travel in packaging charged per dish. Your order is sent via WhatsApp — we'll confirm availability and arrange delivery."}
+                    ? "Packaging for delivery is charged per dish and will be added when we confirm, so the total above is not yet final. Your order is sent via WhatsApp, and we'll confirm availability and arrange delivery."
+                    : "Delivery orders travel in packaging charged per dish. Your order is sent via WhatsApp, and we'll confirm availability and arrange delivery."}
                 </p>
               </>
             )}

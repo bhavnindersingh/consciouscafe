@@ -52,7 +52,7 @@ export function EmailSignIn({ onSent }) {
   const verify = async (e) => {
     e.preventDefault();
     const token = cleanCode(code);
-    if (!token) { setCodeErr('Type the code from the email — just the numbers.'); document.getElementById('sn-h-code')?.focus(); return; }
+    if (!token) { setCodeErr('Type the code from the email, just the numbers.'); document.getElementById('sn-h-code')?.focus(); return; }
     setBusy(true); setFailure(null);
     const { error } = await verifyEmailCode(sentTo, token);
     if (error) { setBusy(false); setFailure(HOST_AUTH_COPY[authErrorKind(error)]); }
@@ -76,7 +76,7 @@ export function EmailSignIn({ onSent }) {
 
   return (
     <form className="sn-form" onSubmit={verify} noValidate>
-      <p className="sn-sent">We’ve emailed a sign-in code to <strong>{sentTo}</strong>. It can take a minute — check spam too.</p>
+      <p className="sn-sent">We’ve emailed a sign-in code to <strong>{sentTo}</strong>. It can take a minute, so check spam too.</p>
       <div className="sn-inline sn-code">
         <Field label="Code from the email" htmlFor="sn-h-code" error={codeErr}>
           <input id="sn-h-code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]*" maxLength={12}

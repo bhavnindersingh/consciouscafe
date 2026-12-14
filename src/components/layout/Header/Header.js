@@ -63,7 +63,7 @@ const Header = () => {
   const signOutPhone = async () => {
     setMobileOpen(false);
     const { error } = (await signOut()) || {};
-    setNote(error ? 'We couldn’t sign you out — check your connection and try again.' : 'You’re signed out.');
+    setNote(error ? 'We couldn’t sign you out. Check your connection and try again.' : 'You’re signed out.');
   };
 
   useEffect(() => {
@@ -188,7 +188,7 @@ const Header = () => {
           <div className="mm-contact">
             <a href="mailto:hello@consciouscafe.in">hello@consciouscafe.in</a>
             <a href="tel:+918754561269">+91 87545 61269</a>
-            <span>9:30 — 21:30 · closed Tuesdays</span>
+            <span>9:30 to 21:30 · closed Tuesdays</span>
           </div>
         </div>
         <img className="mm-flower" src={HIBISCUS} alt="" aria-hidden="true" loading="lazy" decoding="async" />

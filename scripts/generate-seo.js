@@ -92,11 +92,11 @@ const titleCase = (slug = '') => slug.replace(/-/g, ' ').replace(/\b\w/g, l => l
 
 // FAQ (mirror of src/utils/seoData.js FAQS) — rendered visibly on /visit.
 const FAQS = [
-  { q: 'Is Conscious Cafe vegetarian and vegan?', a: 'Yes — our entire menu is vegetarian, with a large selection of vegan dishes clearly labelled. Everything is plant-forward and made in-house with consciously sourced, non-processed ingredients.' },
-  { q: 'Where is Conscious Cafe located?', a: "We're at Kavas Yoga Retreat on Kuilapalayam Main Road (Auroville Road), Auroville, Tamil Nadu 605101 — a short drive from Pondicherry." },
+  { q: 'Is Conscious Cafe vegetarian and vegan?', a: 'Yes, our entire menu is vegetarian, with a large selection of vegan dishes clearly labelled. Everything is plant-forward and made in-house with consciously sourced, non-processed ingredients.' },
+  { q: 'Where is Conscious Cafe located?', a: "We're at Kavas Yoga Retreat on Kuilapalayam Main Road (Auroville Road), Auroville, Tamil Nadu 605101, a short drive from Pondicherry." },
   { q: 'What are your opening hours?', a: "We're open Wednesday to Monday, 9:30am to 9:30pm (last order at 9:30pm), and closed on Tuesdays." },
-  { q: 'Do you offer food delivery in Auroville?', a: 'Yes — we deliver fresh vegetarian & vegan meals across Auroville and nearby areas. You can order online through our website.' },
-  { q: 'Do I need a reservation?', a: "No reservation is needed — walk in any time during opening hours and we'll find you a seat." },
+  { q: 'Do you offer food delivery in Auroville?', a: 'Yes, we deliver fresh vegetarian & vegan meals across Auroville and nearby areas. You can order online through our website.' },
+  { q: 'Do I need a reservation?', a: "No reservation is needed. Walk in any time during opening hours and we'll find you a seat." },
 ];
 const faqSchema = () => ({
   '@context': 'https://schema.org',
@@ -108,27 +108,27 @@ const faqSchema = () => ({
 const STATIC_ROUTES = [
   { path: '/', priority: '1.0', changefreq: 'weekly',
     title: 'Conscious Café & Sanctuary, Auroville Road | Plant-led Café, Yoga Shala, Ice Bath & Sauna',
-    description: 'A plant-led café on Auroville Road and, beside it, Conscious Sanctuary — a yoga shala and gym, a temple, an ice bath and an Ayurvedic sauna — with classes, workshops and evenings by outside hosts on the calendar. Order food online or reserve a place.' },
+    description: 'A plant-led café on Auroville Road and, beside it, Conscious Sanctuary: a yoga shala and gym, a temple, an ice bath and an Ayurvedic sauna, with classes, workshops and evenings by outside hosts on the calendar. Order food online or reserve a place.' },
   { path: '/menu', priority: '0.9', changefreq: 'weekly',
     title: 'Vegetarian & Vegan Food Menu | Conscious Cafe Auroville',
     description: 'Browse our artisanal vegetarian & vegan menu featuring toasts, bowls, salads & desserts. Fresh, consciously sourced non-processed ingredients. Best healthy restaurant in Auroville!' },
   { path: '/menu/food', priority: '0.8', changefreq: 'weekly',
-    title: 'Food Menu — Toasts, Bowls, Salads & More | Conscious Cafe Auroville',
+    title: 'Food Menu: Toasts, Bowls, Salads & More | Conscious Cafe Auroville',
     description: 'Our all-day vegetarian & vegan food menu: artisanal toasts, smoothie bowls, salads, earth bowls, pasta & desserts. Consciously sourced, made in-house in Auroville.' },
   { path: '/menu/drinks', priority: '0.8', changefreq: 'weekly',
-    title: 'Drinks Menu — Coffee, Shakes, Smoothies & Teas | Conscious Cafe Auroville',
+    title: 'Drinks Menu: Coffee, Shakes, Smoothies & Teas | Conscious Cafe Auroville',
     description: 'Explore our drinks: specialty coffee, health shakes, smoothies, cold pressed juices, kombucha & herbal teas. Plant-based and consciously made in Auroville.' },
   { path: '/menu/patisserie', priority: '0.8', changefreq: 'weekly',
-    title: 'Patisserie — Cakes, Bakes & Desserts | Conscious Cafe Auroville',
-    description: 'Freshly baked vegetarian & vegan patisserie — cakes, tarts, cookies and desserts made in-house with consciously sourced ingredients in Auroville.' },
+    title: 'Patisserie: Cakes, Bakes & Desserts | Conscious Cafe Auroville',
+    description: 'Freshly baked vegetarian & vegan patisserie: cakes, tarts, cookies and desserts made in-house with consciously sourced ingredients in Auroville.' },
   { path: '/about', priority: '0.7', changefreq: 'monthly',
     title: 'About Conscious Cafe | Sustainable Dining Auroville',
     description: "Discover Conscious Cafe Auroville's mission of sustainable, conscious eating. Located at Kavas Yoga Retreat, we serve artisanal vegetarian & vegan food with love." },
   // /contact 301s to /visit in public/_redirects — deliberately not prerendered
   // here, since a static /contact.html would shadow the (non-forced) redirect.
   { path: '/visit', priority: '0.7', changefreq: 'monthly',
-    title: 'Visit & Contact Us — Location, Hours & Sanctuary | Conscious Cafe Auroville',
-    description: 'Visit Conscious Cafe at Kavas Yoga Retreat, Auroville Road. Address, map, directions, hours, phone and email — plus the sanctuary: ice bath, sauna and yogashala. Open Wed–Mon, 9:30am–9:30pm.' },
+    title: 'Visit & Contact Us: Location, Hours & Sanctuary | Conscious Cafe Auroville',
+    description: 'Visit Conscious Cafe at Kavas Yoga Retreat, Auroville Road. Address, map, directions, hours, phone and email, plus the sanctuary’s ice bath, sauna and yogashala. Open Wed to Mon, 9:30am to 9:30pm.' },
   // The calendar changes as hosts publish; individual /sanctuary/:id pages are
   // client-rendered (they come and go) and are not prerendered or listed here.
   { path: '/sanctuary', priority: '0.7', changefreq: 'daily',
@@ -318,8 +318,8 @@ async function main() {
   // 2. Products → per-route HTML + sitemap entries
   for (const p of products) {
     const routePath = `/product/${p.slug}`;
-    const title = `${p.name} — Conscious Cafe Auroville`;
-    const description = p.description || `${p.name} — a consciously made dish at Conscious Cafe Auroville.`;
+    const title = `${p.name} | Conscious Cafe Auroville`;
+    const description = p.description || `${p.name}, a consciously made dish at Conscious Cafe Auroville.`;
     const menuItem = {
       '@context': 'https://schema.org',
       '@type': 'MenuItem',

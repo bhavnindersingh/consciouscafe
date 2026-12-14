@@ -188,7 +188,7 @@ export function slotRange(startIso, endIso) {
   if (Number.isNaN(s.getTime())) return '';
   if (Number.isNaN(e.getTime())) return formatClock(startIso);
   const samePeriod = formatClock(startIso).slice(-2) === formatClock(endIso).slice(-2);
-  return `${formatClock(startIso, !samePeriod)} – ${formatClock(endIso)}`;
+  return `${formatClock(startIso, !samePeriod)} to ${formatClock(endIso)}`;
 }
 
 /** 'Tue 10 Nov · 7 – 8 am' — one line for a booked slot. */
@@ -226,10 +226,10 @@ export function validateBooking(form, cap) {
   if (!name) errors.name = 'Your name, please.';
   else if (name.length > LIMITS.nameMax) errors.name = 'A shorter name, please.';
   if (!phone) errors.phone = 'A phone number we can reach you on.';
-  if (!email) errors.email = 'Your email — the receipt goes there.';
+  if (!email) errors.email = 'Your email, so we can send the receipt.';
   else if (!EMAIL_RE.test(email) || email.length > LIMITS.emailMax) errors.email = 'That email doesn’t look right.';
   const max = Math.max(0, Number(cap) || 0);
-  if (max < 1) errors.seats = 'That time is full — pick another.';
+  if (max < 1) errors.seats = 'That time is full. Pick another.';
   else if (!Number.isInteger(seats) || seats < 1 || seats > max) errors.seats = max === 1 ? 'One place is left here.' : `Between 1 and ${max} places.`;
   return { errors, value: { name, phone, email, seats } };
 }
@@ -302,14 +302,14 @@ export function stateCopy(state, { name } = {}) {
     case 'waiting':
       return {
         heading: 'Still confirming.',
-        body: `Razorpay hasn’t confirmed it yet. We’ll email you as soon as it does — or call us on ${CAFE_PHONE} and we’ll check.`,
+        body: `Razorpay hasn’t confirmed it yet. We’ll email you as soon as it does, or call us on ${CAFE_PHONE} and we’ll check.`,
       };
     case 'failed':
       return { heading: 'The payment didn’t go through.', body: 'Nothing was charged and no place was taken. You can try again.' };
     case 'refund':
       return {
         heading: 'That time was taken while you paid.',
-        body: 'Your payment arrived after the place went to someone else, so a full refund is on its way — it reaches your account in a few days. Pick another time whenever you like.',
+        body: 'Your payment arrived after the place went to someone else, so a full refund is on its way. It reaches your account in a few days. Pick another time whenever you like.',
       };
     case 'cancelled':
       return { heading: 'This booking was cancelled.', body: `If that’s a surprise, call us on ${CAFE_PHONE}.` };

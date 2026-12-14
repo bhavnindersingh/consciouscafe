@@ -14,7 +14,7 @@ function validateProfile(form) {
     phone: form.phone.trim(), placeName: form.placeName.trim(), placeAddress: form.placeAddress.trim(),
   };
   const errors = {};
-  if (v.displayName.length < LIMITS.hostNameMin || v.displayName.length > LIMITS.hostNameMax) errors.displayName = 'The name people will see, 2–80 characters.';
+  if (v.displayName.length < LIMITS.hostNameMin || v.displayName.length > LIMITS.hostNameMax) errors.displayName = 'The name people will see, 2 to 80 characters.';
   if (v.tagline.length > LIMITS.taglineMax) errors.tagline = `Up to ${LIMITS.taglineMax} characters.`;
   if (v.link && !/^https?:\/\/\S+\.\S+/i.test(v.link)) errors.link = 'A full link, starting with https://';
   if (v.phone.length > LIMITS.hostPhoneMax) errors.phone = 'That number is too long.';
@@ -235,7 +235,7 @@ export default function OrganiserPageEditor({ host, onSaved }) {
                 <label className="btn" htmlFor="sn-p-photo" aria-hidden="true">{uploading === 'avatar' ? 'Uploading…' : avatar ? 'Change photo' : 'Add your photo'}</label>
                 {avatar && <button type="button" className="sn-act" aria-label="Remove profile photo" onClick={() => clearOne('avatarPath')}>Remove</button>}
               </div>
-              <p className="sn-hint">A clear photo of you — people book people they can picture. JPG, PNG or WebP, up to 5 MB.</p>
+              <p className="sn-hint">A clear photo of you. People book people they can picture. JPG, PNG or WebP, up to 5 MB.</p>
             </div>
           </div>
           {photoError('avatar')}
@@ -264,7 +264,7 @@ export default function OrganiserPageEditor({ host, onSaved }) {
             {cover ? <img src={cover} alt="" /> : (
               <span className="sn-pageed-cover-add">
                 <strong>{uploading === 'cover' ? 'Uploading…' : 'Add a cover photo'}</strong>
-                <span>A wide photo across the top of your profile — your space, or your work.</span>
+                <span>A wide photo across the top of your profile: your space, or your work.</span>
               </span>
             )}
             <input id="sn-p-cover" type="file" className="sr-only" accept={ACCEPT} onChange={pickOne('coverPath', 'cover')} disabled={Boolean(uploading)} />

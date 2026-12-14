@@ -111,7 +111,7 @@ test('signed in as a guest, not an organiser: asking to organise is optional and
   const note = $('.sn-gate-note');
   expect(note.compareDocumentPosition($('.sn-intro-form')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(text('.sn-gate-note')).toMatch(/only for people who’d like to hold classes, workshops or events/);
-  expect(text('.sn-gate-note')).toMatch(/Your account — your bookings and orders — stays just as it is/);
+  expect(text('.sn-gate-note')).toMatch(/Your account \(your bookings and orders\) stays just as it is/);
   expect(text('.sn-gate-note')).toMatch(/nothing is sent until you agree/);
   const back = byText('a', 'Go to your account');
   expect(back.getAttribute('href')).toBe('/account');
@@ -369,7 +369,7 @@ test('Upcoming is one grid, most urgent first, each card saying where it stands 
   expect(counts()).toEqual(['All 5', '1 sent back', '1 happening now', '1 in review', '1 approved', '1 draft']);
   // Approved is filled, waiting drawn in lines — the band says the word and what it means
   expect(rowOf('Morning Hatha').querySelector('.sn-hcard-band').className).toContain('st-live');
-  expect(rowOf('Morning Hatha').querySelector('.sn-hcard-say').textContent).toBe('On the calendar — guests can book');
+  expect(rowOf('Morning Hatha').querySelector('.sn-hcard-say').textContent).toBe('On the calendar, guests can book');
   expect(rowOf('Breathwork').querySelector('.sn-hcard-say').textContent).toBe('Only you can see it');
   expect(rowOf('Kirtan').querySelector('.sn-status').textContent).toBe('Happening now');
   const live = rowOf('Morning Hatha');
@@ -487,7 +487,7 @@ test('the editor says how long an event can run before that is ever an error, an
   Element.prototype.scrollIntoView = jest.fn();
   getMyHost.mockResolvedValue(built());
   await open('/sanctuary/host/new');
-  expect(text('.sn-when-limit')).toBe('One event can run up to 14 days — make it multi-day for longer. For a class that meets every day or every week, choose it under Repeats below.');
+  expect(text('.sn-when-limit')).toBe('One event can run up to 14 days. Make it multi-day for longer. For a class that meets every day or every week, choose it under Repeats below.');
 
   const first = ymd(10);
   await type(el.querySelector('#sn-e-date'), first);
@@ -557,7 +557,7 @@ test('a draft close to its date is nudged to go for review, on its row and in th
   const later = event({ id: id(52), title: 'Far off', status: 'draft', starts_at: at(30), ends_at: at(30, 1) });
   listMyGatherings.mockResolvedValue([soon, later]);
   await open();
-  expect(rowOf('Clay morning').querySelector('.sn-hrow-state').textContent).toBe('Starts tomorrow — send it soon so there’s time to approve it');
+  expect(rowOf('Clay morning').querySelector('.sn-hrow-state').textContent).toBe('Starts tomorrow. Send it soon so there’s time to approve it');
   expect(rowOf('Far off').querySelector('.sn-hrow-state')).toBeNull();
   act(() => root.unmount()); root = null;
 
@@ -734,7 +734,7 @@ test('adding Thursdays: new dates go to the Conscious team first; the rest keep 
   const rows = mondays();
   await editLater(rows);
   await act(async () => { day(4).click(); });
-  expect(preview()).toContain('new dates go to the Conscious team before they’re on the calendar');
+  expect(preview()).toContain('New dates go to the Conscious team before they’re on the calendar');
   expect(el.querySelectorAll('.sn-series-dates .sn-new')).toHaveLength(2);
   await act(async () => { byText('button', 'Save every date to come').click(); });
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
@@ -745,7 +745,7 @@ test('adding Thursdays: new dates go to the Conscious team first; the rest keep 
   expect(added.map((r) => new Date(r.starts_at).getUTCDay())).toEqual([4, 4]);
   expect(updateSeries).toHaveBeenCalledTimes(1);
   expect(setGatheringStatus).not.toHaveBeenCalled();
-  expect(text('.sn-notice')).toContain('2 dates added — new dates go live once the Conscious team approves them.');
+  expect(text('.sn-notice')).toContain('2 dates added. New dates go live once the Conscious team approves them.');
 });
 
 test('an earlier last date takes live dates off — only after saying who’s booked, and it can’t be undone', async () => {

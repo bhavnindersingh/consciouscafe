@@ -102,7 +102,7 @@ function SignedOut() {
       <div className="sn-signin-head">
         <h1 className="display">Your bookings and orders</h1>
         <p className="lede">
-          Sign in with the email you booked or ordered with — everything made with it shows up here,
+          Sign in with the email you booked or ordered with. Everything made with it shows up here,
           including what you booked before you had an account.
         </p>
       </div>
@@ -112,7 +112,7 @@ function SignedOut() {
         <li><strong>Food orders</strong> you’ve placed from the menu, with a quick way to order again.</li>
       </ul>
       <SignInCard
-        sub="New here or back again — it’s the same way in."
+        sub="New here or back again, it’s the same way in."
         returnPath="/account"
         fine="We use your email only to find your bookings and orders. You never need an account to book or order."
       />
@@ -211,13 +211,13 @@ export default function AccountPage({ products = [] }) {
     } else {
       const nothing = !account.events.length && !account.sessions.length && !account.orders.length;
       const iceNote = !account.sessions.length
-        ? <p className="ac-aside">Ice bath &amp; sauna sessions appear here once online booking opens — for now they’re booked on WhatsApp.</p>
+        ? <p className="ac-aside">Ice bath &amp; sauna sessions appear here once online booking opens. For now they’re booked on WhatsApp.</p>
         : null;
       content = nothing ? (
         <div className="sn-empty ac-empty">
           <p className="sn-empty-h">Nothing here yet.</p>
           <p>
-            Bookings and orders made with <strong>{account.email || user.email}</strong> appear here — including
+            Bookings and orders made with <strong>{account.email || user.email}</strong> appear here, including
             ones from before you signed in.
           </p>
           <div className="ac-acts">

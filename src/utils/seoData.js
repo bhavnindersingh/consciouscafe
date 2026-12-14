@@ -10,7 +10,7 @@ export const siteConfig = {
   // Default document title used when a page doesn't supply its own.
   title: 'Conscious Cafe Auroville | Vegetarian & Vegan Restaurant',
   description:
-    'Conscious Cafe Auroville serves artisanal vegetarian & vegan food and beverages made with consciously sourced, non-processed ingredients — at Kavas Yoga Retreat. Order online or visit us.',
+    'Conscious Cafe Auroville serves artisanal vegetarian & vegan food and beverages made with consciously sourced, non-processed ingredients, at Kavas Yoga Retreat. Order online or visit us.',
   url: 'https://consciouscafe.in',
   // Square logo, used for the Organization/Restaurant logo in structured data.
   logo: '/android-icon-192x192.png',
@@ -78,7 +78,7 @@ export const maps = {
 export const pageData = {
   home: {
     title: 'Conscious Café & Sanctuary, Auroville Road | Plant-led Café, Yoga Shala, Ice Bath & Sauna',
-    description: 'A plant-led café on Auroville Road and, beside it, Conscious Sanctuary — a yoga shala and gym, a temple, an ice bath and an Ayurvedic sauna — with classes, workshops and evenings by outside hosts on the calendar. Order food online or reserve a place.',
+    description: 'A plant-led café on Auroville Road and, beside it, Conscious Sanctuary: a yoga shala and gym, a temple, an ice bath and an Ayurvedic sauna, with classes, workshops and evenings by outside hosts on the calendar. Order food online or reserve a place.',
     keywords: 'conscious cafe auroville, conscious sanctuary, plant-based cafe auroville, vegetarian vegan restaurant auroville, yoga shala auroville, ice bath auroville, ayurvedic sauna, cold plunge, temple, meditation, yoga classes auroville, workshops auroville, kavas yoga retreat, sustainable dining',
   },
   menu: {
@@ -87,18 +87,18 @@ export const pageData = {
     keywords: 'vegetarian vegan menu auroville, consciously sourced food menu, healthy restaurant menu, artisanal dishes, vegetarian vegan breakfast, plant-based lunch, conscious cafe menu, auroville dining',
   },
   food: {
-    title: 'Food Menu — Toasts, Bowls, Salads & More | Conscious Cafe Auroville',
+    title: 'Food Menu: Toasts, Bowls, Salads & More | Conscious Cafe Auroville',
     description: 'Our all-day vegetarian & vegan food menu: artisanal toasts, smoothie bowls, salads, earth bowls, pasta & desserts. Consciously sourced, made in-house in Auroville.',
     keywords: 'vegetarian vegan food auroville, smoothie bowls, healthy breakfast auroville, plant-based lunch, conscious cafe food menu',
   },
   drinks: {
-    title: 'Drinks Menu — Coffee, Shakes, Smoothies & Teas | Conscious Cafe Auroville',
+    title: 'Drinks Menu: Coffee, Shakes, Smoothies & Teas | Conscious Cafe Auroville',
     description: 'Explore our drinks: specialty coffee, health shakes, smoothies, cold pressed juices, kombucha & herbal teas. Plant-based and consciously made in Auroville.',
     keywords: 'coffee auroville, health shakes, smoothies auroville, cold pressed juice, kombucha, herbal tea, conscious cafe drinks menu',
   },
   patisserie: {
-    title: 'Patisserie — Cakes, Bakes & Desserts | Conscious Cafe Auroville',
-    description: 'Freshly baked vegetarian & vegan patisserie — cakes, tarts, cookies and desserts made in-house with consciously sourced ingredients in Auroville.',
+    title: 'Patisserie: Cakes, Bakes & Desserts | Conscious Cafe Auroville',
+    description: 'Freshly baked vegetarian & vegan patisserie: cakes, tarts, cookies and desserts made in-house with consciously sourced ingredients in Auroville.',
     keywords: 'vegan cakes auroville, patisserie auroville, healthy desserts, bakes, conscious cafe desserts',
   },
   about: {
@@ -108,8 +108,8 @@ export const pageData = {
   },
   // /contact 301s here — its keywords are folded in below.
   visit: {
-    title: 'Visit & Contact Us — Location, Hours & Sanctuary | Conscious Cafe Auroville',
-    description: 'Visit Conscious Cafe at Kavas Yoga Retreat, Auroville Road. Address, map, directions, hours, phone and email — plus the sanctuary: ice bath, sauna and yogashala. Open Wed–Mon, 9:30am–9:30pm.',
+    title: 'Visit & Contact Us: Location, Hours & Sanctuary | Conscious Cafe Auroville',
+    description: 'Visit Conscious Cafe at Kavas Yoga Retreat, Auroville Road. Address, map, directions, hours, phone and email, plus the sanctuary’s ice bath, sauna and yogashala. Open Wed to Mon, 9:30am to 9:30pm.',
     keywords: 'conscious cafe location, conscious cafe contact, auroville restaurant address, auroville restaurant directions, kavas yoga retreat, contact details, cafe hours auroville, reservations auroville, ice bath sauna auroville, yogashala',
   },
   delivery: {
@@ -211,11 +211,11 @@ const restaurantSchema = () => ({
 export const FAQS = [
   {
     q: 'Is Conscious Cafe vegetarian and vegan?',
-    a: 'Yes — our entire menu is vegetarian, with a large selection of vegan dishes clearly labelled. Everything is plant-forward and made in-house with consciously sourced, non-processed ingredients.',
+    a: 'Yes, our entire menu is vegetarian, with a large selection of vegan dishes clearly labelled. Everything is plant-forward and made in-house with consciously sourced, non-processed ingredients.',
   },
   {
     q: 'Where is Conscious Cafe located?',
-    a: "We're at Kavas Yoga Retreat on Kuilapalayam Main Road (Auroville Road), Auroville, Tamil Nadu 605101 — a short drive from Pondicherry.",
+    a: "We're at Kavas Yoga Retreat on Kuilapalayam Main Road (Auroville Road), Auroville, Tamil Nadu 605101, a short drive from Pondicherry.",
   },
   {
     q: 'What are your opening hours?',
@@ -223,11 +223,11 @@ export const FAQS = [
   },
   {
     q: 'Do you offer food delivery in Auroville?',
-    a: 'Yes — we deliver fresh vegetarian & vegan meals across Auroville and nearby areas, anywhere within 6 km of the café, and delivery is free. You order and pay online through our website.',
+    a: 'Yes, we deliver fresh vegetarian & vegan meals across Auroville and nearby areas, anywhere within 6 km of the café, and delivery is free. You order and pay online through our website.',
   },
   {
     q: 'Do I need a reservation?',
-    a: 'No reservation is needed — walk in any time during opening hours and we\'ll find you a seat.',
+    a: 'No reservation is needed. Walk in any time during opening hours and we\'ll find you a seat.',
   },
 ];
 

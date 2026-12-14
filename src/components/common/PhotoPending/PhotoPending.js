@@ -15,7 +15,7 @@ import React from 'react';
 const PhotoPending = ({ hasPhoto, className = '' }) => {
   if (hasPhoto) return null;
   return (
-    <span className={`photo-pending ${className}`.trim()} title="Awaiting a proper photo — showing the low-resolution POS upload">
+    <span className={`photo-pending ${className}`.trim()} title="Awaiting a proper photo, showing the low-resolution POS upload">
       <span aria-hidden="true">⚠</span> Photo pending
     </span>
   );

@@ -77,7 +77,7 @@ function OwnerStrip({ host, own }) {
       <div className="sn-nudge" role="region" aria-label="Your profile">
         <div className="sn-org-owner-text">
           <p><strong>This is your profile, as visitors see it.</strong></p>
-          {gaps.length > 0 && <p>Add {listWords(gaps)} — people book people they can picture.</p>}
+          {gaps.length > 0 && <p>Add {listWords(gaps)}. People book people they can picture.</p>}
           {waiting > 0 && <p>{plural(waiting, 'event is', 'events are')} waiting for review. {waiting === 1 ? 'It shows' : 'They show'} here once {waiting === 1 ? 'it’s' : 'they’re'} approved.</p>}
           {drafts > 0 && <p>{plural(drafts, 'draft', 'drafts')} only you can see.</p>}
         </div>

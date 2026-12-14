@@ -169,7 +169,7 @@ export default function EventCard({
       <header className="evc-head">
         <div className={`evc-tile${d ? '' : ' is-empty'}`} aria-hidden="true">
           <span className="evc-tile-dow">{d ? d.weekday : ' '}</span>
-          <span className="evc-tile-day">{d ? d.day : '–'}</span>
+          <span className="evc-tile-day">{d ? d.day : '·'}</span>
           <span className="evc-tile-mon">{d ? d.month : ' '}</span>
         </div>
         <div className="evc-main">

@@ -69,7 +69,7 @@ export default function AccountMenu({ active = false, onSignedOut }) {
     setOpen(false);
     button.current?.focus();
     const { error } = (await signOut()) || {};
-    onSignedOut?.(error ? 'We couldn’t sign you out — check your connection and try again.' : 'You’re signed out.');
+    onSignedOut?.(error ? 'We couldn’t sign you out. Check your connection and try again.' : 'You’re signed out.');
   };
 
   const label = signedIn ? 'Your account' : 'Sign in';

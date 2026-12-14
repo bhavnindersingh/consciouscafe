@@ -89,14 +89,14 @@ export const RSVP_ERROR_COPY = {
   closed: 'Reservations for this one have closed.',
   too_many: 'This number already holds several reservations today. Message us if you need more.',
   already_booked: 'This phone number already has a place reserved for this one.',
-  full: 'Not enough places left — try fewer, or message us to join the waitlist.',
+  full: 'Not enough places left. Try fewer, or message us to join the waitlist.',
 };
 
 // What a host reads when email sign-in refuses — keyed by authErrorKind().
 export const HOST_AUTH_COPY = {
   not_open: 'Host sign-in opens very soon. Until then, message us on WhatsApp and we’ll set you up.',
-  slow_down: 'We sent you a code a moment ago — use that one, or wait a minute and ask for a new one.',
-  bad_code: 'That code didn’t work — it may have expired. Use the newest email, or send a new code.',
+  slow_down: 'We sent you a code a moment ago. Use that one, or wait a minute and ask for a new one.',
+  bad_code: 'That code didn’t work. It may have expired. Use the newest email, or send a new code.',
   bad_email: 'That email doesn’t look right.',
   other: 'We couldn’t sign you in just now. Please try again.',
 };

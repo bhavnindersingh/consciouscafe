@@ -131,11 +131,11 @@ describe('slots', () => {
     expect(placesLabel(0)).toBe('Full');
     expect(placesLabel(1)).toBe('1 place left');
     expect(placesLabel(3)).toBe('3 places left');
-    expect(slotRange(SEVEN, EIGHT)).toBe('7 – 8 am');
-    expect(slotRange('2026-11-10T06:00:00Z', '2026-11-10T07:00:00Z')).toBe('11:30 am – 12:30 pm');
-    expect(slotRange('2026-11-10T05:30:00Z', '2026-11-10T06:30:00Z')).toBe('11 am – 12 pm');
+    expect(slotRange(SEVEN, EIGHT)).toBe('7 to 8 am');
+    expect(slotRange('2026-11-10T06:00:00Z', '2026-11-10T07:00:00Z')).toBe('11:30 am to 12:30 pm');
+    expect(slotRange('2026-11-10T05:30:00Z', '2026-11-10T06:30:00Z')).toBe('11 am to 12 pm');
     expect(slotRange('bad', EIGHT)).toBe('');
-    expect(slotLine(SEVEN, EIGHT)).toBe('Tue 10 Nov · 7 – 8 am');
+    expect(slotLine(SEVEN, EIGHT)).toBe('Tue 10 Nov · 7 to 8 am');
   });
 
   test('a picked slot survives a refetch only if it is still there with room', () => {

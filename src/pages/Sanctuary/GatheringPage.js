@@ -184,7 +184,7 @@ function ShareButton({ title, url }) {
     try {
       if (navigator.share) { await navigator.share({ title, url }); return; }
       await navigator.clipboard.writeText(url);
-      setSaid('Link copied — paste it anywhere.');
+      setSaid('Link copied. Paste it anywhere.');
     } catch (e) {
       if (e && e.name === 'AbortError') return; // closed the share sheet
       setSaid(`Copy this link: ${url}`);
@@ -292,7 +292,7 @@ const GatheringPage = () => {
   return (
     <main className="sn-view sn-detail-view">
       <SEO
-        title={`${g.title} — ${kindLabel(g.kind)} | Conscious Sanctuary`}
+        title={`${g.title} | ${kindLabel(g.kind)} | Conscious Sanctuary`}
         description={(g.description || `${kindLabel(g.kind)} at ${g.location || 'Conscious Sanctuary, Auroville Road'}. ${when}.`).slice(0, 160)}
         url={`/sanctuary/${g.id}`}
         image={img || undefined}
@@ -333,7 +333,7 @@ const GatheringPage = () => {
           <Link className="sn-back" to="/sanctuary">← All events</Link>
           {mine && (
             <div className="sn-notice sn-owner-note" role="region" aria-label="Your event">
-              <span>You organise this — this is the page your guests see.</span>
+              <span>You organise this. This is the page your guests see.</span>
               <span className="sn-owner-acts">
                 {/* as on the dashboard: an event that's over or called off can't be edited */}
                 {state !== 'past' && state !== 'cancelled' && <Link className="sn-act" to={`/sanctuary/host/edit/${g.id}`}>Edit this event</Link>}

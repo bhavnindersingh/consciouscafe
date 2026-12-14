@@ -65,8 +65,8 @@ export const LIMITS = {
 // Anything else is a network or server failure.
 export const BOOK_ERROR_COPY = {
   invalid: 'Please check your name, phone number, email and number of places.',
-  not_found: 'That time is no longer open for booking — pick another.',
-  full: 'Not enough places left at that time — try fewer places, or another time.',
+  not_found: 'That time is no longer open for booking. Pick another.',
+  full: 'Not enough places left at that time. Try fewer places, or another time.',
   too_many: 'This phone number already has a few bookings waiting for payment. Finish one of those first, or call us.',
   payment_unavailable: 'Online payment isn’t available right now. Call or WhatsApp us and we’ll book you in.',
   server: 'Something went wrong on our side. Please try again in a moment.',

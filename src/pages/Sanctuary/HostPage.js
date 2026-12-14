@@ -46,7 +46,7 @@ async function checkRoom(list) {
   const { taken } = roomClashes(busy, times, list.map((o) => o.id));
   if (!taken.length) return;
   if (taken.length === 1) throw new Error(roomTakenMessage(taken[0].busy));
-  throw new Error(`The Sanctuary is taken on ${taken.length} of these dates — first ${formatDay(taken[0].want.starts_at)}: ${busyLabel(taken[0].busy)}. Use Edit to change the time.`);
+  throw new Error(`The Sanctuary is taken on ${taken.length} of these dates. First ${formatDay(taken[0].want.starts_at)}: ${busyLabel(taken[0].busy)}. Use Edit to change the time.`);
 }
 
 // ── Before the dashboard ─────────────────────────────────────────────────────
@@ -83,19 +83,19 @@ function SignIn() {
       <div className="sn-signin-head">
         <h1 className="display">Organise with the Sanctuary</h1>
         <p className="lede">
-          Teach a class, run a workshop or gather people for an evening — in the Sanctuary, or at your own
+          Teach a class, run a workshop or gather people for an evening, in the Sanctuary or at your own
           space around Auroville.
         </p>
       </div>
 
       <ol className="sn-signin-steps" aria-label="How it works for a new organiser">
         <li><span><strong>Sign in</strong> with Google or your email.</span></li>
-        <li><span><strong>Introduce yourself</strong> to the Conscious team — who you are and what you’d like to hold — and agree to our <Link to="/facilitator-agreement">facilitator agreement</Link>. We read every introduction and reply personally.</span></li>
+        <li><span><strong>Introduce yourself</strong> to the Conscious team (who you are and what you’d like to hold) and agree to our <Link to="/facilitator-agreement">facilitator agreement</Link>. We read every introduction and reply personally.</span></li>
         <li><span><strong>Hear from us.</strong> Then build your profile and send your events. The Conscious team looks at each event before it goes live, so send yours well before the day.</span></li>
       </ol>
 
       <SignInCard
-        sub="New, or already organising with us — it’s the same way in."
+        sub="New, or already organising with us, it’s the same way in."
         returnPath="/sanctuary/host"
         unavailable="Organiser sign-in opens very soon. Until then, message us on WhatsApp and we’ll set you up."
         fine="Already book or order with us? It’s the same sign-in, and your bookings stay under Your account. Signing in alone doesn’t make you an organiser."
@@ -108,9 +108,9 @@ function SignIn() {
 export function validateIntro(form) {
   const v = { displayName: form.displayName.trim(), intro: form.intro.trim(), link: form.link.trim(), phone: form.phone.trim() };
   const errors = {};
-  if (v.displayName.length < LIMITS.hostNameMin || v.displayName.length > LIMITS.hostNameMax) errors.displayName = 'Your name as people will know it, 2–80 characters.';
+  if (v.displayName.length < LIMITS.hostNameMin || v.displayName.length > LIMITS.hostNameMax) errors.displayName = 'Your name as people will know it, 2 to 80 characters.';
   if (!v.intro) errors.intro = 'Write a few lines about yourself and what you’d like to hold.';
-  else if (v.intro.length < LIMITS.introMin) errors.intro = 'A little more, please — a few lines, so we know who we’re saying yes to.';
+  else if (v.intro.length < LIMITS.introMin) errors.intro = 'A little more, please: a few lines, so we know who we’re saying yes to.';
   if (v.link && !/^https?:\/\/\S+\.\S+/i.test(v.link)) errors.link = 'A full link, starting with https://';
   if (v.phone.length > LIMITS.hostPhoneMax) errors.phone = 'That number is too long.';
   return { errors, value: v };
@@ -160,7 +160,7 @@ function IntroForm({ initialName, email, onSubmit }) {
       <Field label="Your name" error={errors.displayName} hint="As people will know you on the calendar. You can change it later." htmlFor="sn-h-name">
         <input id="sn-h-name" value={form.displayName} onChange={set('displayName')} onBlur={blur('displayName')} maxLength={LIMITS.hostNameMax} autoComplete="name" />
       </Field>
-      <Field label="Your introduction" error={errors.intro} hint="Who you are, what you’d like to hold — a class, a workshop, an evening — and where you’ve held it before." htmlFor="sn-h-intro">
+      <Field label="Your introduction" error={errors.intro} hint="Who you are, what you’d like to hold (a class, a workshop, an evening) and where you’ve held it before." htmlFor="sn-h-intro">
         <textarea id="sn-h-intro" rows={7} value={form.intro} onChange={set('intro')} onBlur={blur('intro')} maxLength={LIMITS.introMax} />
       </Field>
       <Field label="Website or Instagram (optional)" error={errors.link} hint="So we can see your work." htmlFor="sn-h-link">
@@ -303,7 +303,7 @@ function stateLine(o, s) {
   // close to its date and not sent yet: say how close, so it goes in good time (no lead time is promised)
   const soon = (s === 'draft' || s === 'sent_back') && reviewSoon(o.starts_at);
   if (soon) {
-    return [s === 'sent_back' && o.reviewed_at && `Sent back ${formatDay(o.reviewed_at)}`, `Starts ${soon} — send it soon so there’s time to approve it`]
+    return [s === 'sent_back' && o.reviewed_at && `Sent back ${formatDay(o.reviewed_at)}`, `Starts ${soon}. Send it soon so there’s time to approve it`]
       .filter(Boolean).join(' · ');
   }
   if (s === 'sent_back') return o.reviewed_at ? `Sent back ${formatDay(o.reviewed_at)}` : null;
@@ -345,7 +345,7 @@ function eventActs({ o, s, t, nested, copied, onCopy, act }) {
           onConfirm={() => act(() => setGatheringStatus(o.id, 'cancelled'))}>Cancel</ConfirmButton>
       ),
       o.status === 'draft' && (
-        <ConfirmButton key="del" title={`Delete the draft “${o.title}”?`} confirmLabel="Delete draft" body="It’s gone for good — it was never on the calendar."
+        <ConfirmButton key="del" title={`Delete the draft “${o.title}”?`} confirmLabel="Delete draft" body="It’s gone for good. It was never on the calendar."
           onConfirm={() => act(() => deleteDraft(o.id))}>Delete</ConfirmButton>
       ),
     ],
@@ -405,7 +405,7 @@ const BAND = {
   sent_back: 'Make the change, then send it again',
   now: 'Guests are in',
   in_review: 'Waiting for the Conscious team',
-  live: 'On the calendar — guests can book',
+  live: 'On the calendar, guests can book',
   draft: 'Only you can see it',
   expired: 'Its date came before it went live',
   cancelled: 'Off the calendar',
@@ -537,7 +537,7 @@ function Pager({ page, size, total, onPage, label }) {
   const to = Math.min(total, (page + 1) * size);
   return (
     <nav className="sn-pager" aria-label={label}>
-      <span className="sn-pager-n">{from}–{to} of {total}</span>
+      <span className="sn-pager-n">{from} to {to} of {total}</span>
       <button type="button" className="sn-act" disabled={page === 0} onClick={() => onPage(page - 1)}>Previous</button>
       <button type="button" className="sn-act" disabled={page >= pages - 1} onClick={() => onPage(page + 1)}>Next</button>
     </nav>
@@ -554,12 +554,12 @@ function GetStarted({ gaps, hasEvents }) {
   const steps = [
     {
       key: 'profile', done: profileDone, title: 'Build your profile',
-      text: profileDone ? 'Done — it’s what people see when they tap your name.' : `Add ${listWords(gaps)}. People book people they can picture.`,
+      text: profileDone ? 'Done. It’s what people see when they tap your name.' : `Add ${listWords(gaps)}. People book people they can picture.`,
       to: '/sanctuary/host/profile', go: profileDone ? 'Edit your profile' : 'Build your profile',
     },
     {
       key: 'event', done: hasEvents, title: 'Create your first event',
-      text: hasEvents ? 'Done — you’ll find it below.' : 'The Conscious team looks at each event before it goes live, so send it well before the day. You’ll hear by email.',
+      text: hasEvents ? 'Done. You’ll find it below.' : 'The Conscious team looks at each event before it goes live, so send it well before the day. You’ll hear by email.',
       to: '/sanctuary/host/new', go: 'Create an event',
     },
   ];
@@ -657,7 +657,7 @@ function Dashboard({ host }) {
   // a count that's gone (its last event sent, say) lets go of the filter
   useEffect(() => { if (only && !counts.some(([g]) => g === only)) setOnly(null); }, [counts, only]);
   const shared = { taken, copied, onCopy: copyLink, act };
-  const count = (k) => (rows ? (k === 'past' ? split[k].length : groupHostSeries(split[k]).length) : '–');
+  const count = (k) => (rows ? (k === 'past' ? split[k].length : groupHostSeries(split[k]).length) : '…');
   const gaps = profileGaps(host);
   // a new organiser's checklist; before their first event, while it says "build your
   // profile" next, that's the page's one primary button
@@ -818,9 +818,9 @@ const ROOM_FIELDS = new Set(['where', 'startDate', 'startTime', 'endDate', 'endT
 // The order the form reads in, so a failed save lands on the first problem.
 const ERROR_ORDER = ['kind', 'title', 'location', 'start', 'end', 'repeat', 'room', 'price', 'capacity', 'description', 'photos', 'video'];
 
-/** A busy slot on the day being looked at: '7 – 9 pm', or the whole span when it runs over days. */
+/** A busy slot on the day being looked at: '7 to 9 pm', or the whole span when it runs over days. */
 const slotLabel = (b) => (isoToIstParts(b.starts_at).date === isoToIstParts(b.ends_at).date
-  ? `${formatClock(b.starts_at, false)} – ${formatClock(b.ends_at)}`
+  ? `${formatClock(b.starts_at, false)} to ${formatClock(b.ends_at)}`
   : formatWhen(b.starts_at, b.ends_at));
 
 /**
@@ -852,7 +852,7 @@ function RoomCheck({ state, wanted, clashes, mine, weekly, multiDay, error, foll
             </>
           )}
           {clashes.held.length > 0 && (
-            <p className="sn-hint">{clashes.held.length === 1 ? 'One of your dates overlaps' : `${clashes.held.length} of your dates overlap`} an event waiting for review — whichever is approved first gets the time.</p>
+            <p className="sn-hint">{clashes.held.length === 1 ? 'One of your dates overlaps' : `${clashes.held.length} of your dates overlap`} an event waiting for review. Whichever is approved first gets the time.</p>
           )}
         </>
       ) : (
@@ -868,7 +868,7 @@ function RoomCheck({ state, wanted, clashes, mine, weekly, multiDay, error, foll
                   {rows.map((b) => (
                     <li key={b.id} className={clash.has(b.id) ? 'is-clash' : ''}>
                       <span className="sn-room-when">{slotLabel(b)}</span>
-                      <span>{b.title || 'Held — waiting for review'}</span>
+                      <span>{b.title || 'Held, waiting for review'}</span>
                       {clash.has(b.id) && <span className="sn-room-tag">{b.status === 'published' ? 'Clashes' : 'Overlaps'}</span>}
                     </li>
                   ))}
@@ -975,8 +975,8 @@ function LaterDates({ check, plan, weekdays, addStatus, booked, current }) {
     <>
       <div className="sn-repeat-preview" aria-live="polite">
         <p><strong>{repeatLabel(weekdays)}</strong>, {seriesSummary(check.dates)}.</p>
-        {plan.add.length > 0 && <p>Adds {daysWords(plan.add)}{addStatus === 'draft' ? '.' : ' — new dates go to the Conscious team before they’re on the calendar.'}</p>}
-        {plan.drop.length > 0 && <p>Takes off {daysWords(plan.drop.map(dayOfRow))}{booked ? ` — ${booked} booked on ${plan.drop.length === 1 ? 'it' : 'them'} will hear it’s off` : ''}.</p>}
+        {plan.add.length > 0 && <p>Adds {daysWords(plan.add)}{addStatus === 'draft' ? '.' : '. New dates go to the Conscious team before they’re on the calendar.'}</p>}
+        {plan.drop.length > 0 && <p>Takes off {daysWords(plan.drop.map(dayOfRow))}{booked ? `, and the ${booked} booked on ${plan.drop.length === 1 ? 'it' : 'them'} will hear it’s off` : ''}.</p>}
         {!plan.add.length && !plan.drop.length && <p>The dates stay as they are.</p>}
       </div>
       <SeriesDateList dates={check.dates} added={added} />
@@ -1237,7 +1237,7 @@ function Editor({ userId, hostName, place = '' }) {
       if (file.size > PHOTO_PICK_MAX_BYTES) { problem = 'Photos up to 20 MB, please.'; return false; }
       return true;
     });
-    if (fine.length > photoRoom) problem = `An event carries up to ${LIMITS.eventPhotosMax} photos — the rest weren’t added.`;
+    if (fine.length > photoRoom) problem = `An event carries up to ${LIMITS.eventPhotosMax} photos, so the rest weren’t added.`;
     if (problem) setPhotoFailure(problem);
     const take = fine.slice(0, Math.max(0, photoRoom));
     if (take.length) setFraming({ items: take.map((file) => ({ source: file })), at: 0 });
@@ -1375,14 +1375,14 @@ function Editor({ userId, hostName, place = '' }) {
       // where the event now stands: what was asked for, or (a save of a live or
       // in-review event, or of its later dates) what it already was
       const now = status || original?.status;
-      const added = change?.add.length ? `${datesWord(change.add.length)} added${addStatus === 'draft' ? '' : ' — new dates go live once the Conscious team approves them'}.` : '';
+      const added = change?.add.length ? `${datesWord(change.add.length)} added${addStatus === 'draft' ? '' : '. New dates go live once the Conscious team approves them'}.` : '';
       const dropped = change?.drop.length ? `${datesWord(change.drop.length)} taken off.` : '';
       const notice = following ? [LATER.done, added, dropped].filter(Boolean).join(' ')
         : status === 'in_review' ? (weekly ? 'All dates sent for review. You’ll hear by email when they’re live.' : 'Sent for review. You’ll hear by email when it’s live.')
           : status === 'draft' ? 'Saved as a draft. Only you can see it.'
             : now === 'in_review' ? 'Changes saved. It goes live once the Conscious team approves it.'
               : 'Changes saved. They’re live now.';
-      const photoNote = photosLeftOut ? ' Only the first photo was saved — the others can’t be kept just yet. Add them again in a little while.' : '';
+      const photoNote = photosLeftOut ? ' Only the first photo was saved. The others can’t be kept just yet. Add them again in a little while.' : '';
       navigate('/sanctuary/host', { state: { notice: `${notice}${photoNote}` } });
     } catch (err) {
       // 23P01: two saves raced for the same time and the other one won
@@ -1484,7 +1484,7 @@ function Editor({ userId, hostName, place = '' }) {
             <Group label="Where" id="sn-e-where-l"
               hint={following ? 'A weekly series stays where it started. To hold it somewhere else, cancel the later dates and create a new one.'
                 : form.where === 'outside' ? 'Somewhere around Auroville other than the Sanctuary. It goes in Linda’s curation, not on the Sanctuary’s calendar.'
-                  : 'The Sanctuary holds one event at a time — you’ll see what’s already on once you pick a date.'}>
+                  : 'The Sanctuary holds one event at a time. You’ll see what’s already on once you pick a date.'}>
               <div className="sn-seg sn-where" role="radiogroup" aria-labelledby="sn-e-where-l" onKeyDown={onRadioKeys}>
                 {[['sanctuary', 'At Conscious Sanctuary'], ['outside', 'Somewhere else']].map(([v, label], i) => (
                   <button type="button" key={v} id={`sn-e-where-${v}`} role="radio" aria-checked={form.where === v}
@@ -1496,7 +1496,7 @@ function Editor({ userId, hostName, place = '' }) {
             {form.where === 'outside' && (
               <>
                 <Field label="The place" error={errors.location} htmlFor="sn-e-loc"
-                  hint="The name people will look for, and the area — “The Clay House, Kottakarai”. It links to a map.">
+                  hint="The name people will look for, and the area, like “The Clay House, Kottakarai”. It links to a map.">
                   <input id="sn-e-loc" value={form.location} onChange={set('location')} maxLength={LIMITS.locationMax} onBlur={blurCheck('location')} />
                 </Field>
                 {ownPlace && form.location !== ownPlace && (
@@ -1549,7 +1549,7 @@ function Editor({ userId, hostName, place = '' }) {
               <p className="sn-hint sn-when-limit">
                 {showEndDate
                   ? `Up to ${LIMITS.maxDays} days from start to end.`
-                  : `One event can run up to ${LIMITS.maxDays} days — make it multi-day for longer.${!gid && !weekly
+                  : `One event can run up to ${LIMITS.maxDays} days. Make it multi-day for longer.${!gid && !weekly
                     ? ' For a class that meets every day or every week, choose it under Repeats below.'
                     : gid && !inSeries ? ' To make it repeat, duplicate it from Your events and choose Every day or Every week on the copy.' : ''}`}
               </p>
@@ -1683,7 +1683,7 @@ function Editor({ userId, hostName, place = '' }) {
                     {photos.length > 1 ? `${photos.length} of ${LIMITS.eventPhotosMax}. ` : ''}
                     {photos.length
                       ? 'The first photo is the cover: it leads the event’s card on the calendar and the top of its page. With more than one, people swipe through them. Every photo is framed to the same shape, 4:5, so all events line up; Reframe changes what’s in the frame.'
-                      : 'Every event needs a cover photo — a poster or a picture of it. It leads the event’s card on the calendar and the top of its page. You can save a draft without one; it can’t be sent for review until it has one.'}
+                      : 'Every event needs a cover photo: a poster or a picture of it. It leads the event’s card on the calendar and the top of its page. You can save a draft without one; it can’t be sent for review until it has one.'}
                   </p>
                 )}
           </Step>
@@ -1880,7 +1880,7 @@ function Guests() {
                 <tr key={r.id} className={r.status === 'cancelled' ? 'is-cancelled' : ''}>
                   <td data-label="Name">{r.name}</td>
                   <td data-label="Phone"><a href={`tel:${r.phone}`}>{r.phone}</a></td>
-                  <td data-label="Email" className={r.email ? '' : 'is-blank'}>{r.email ? <a href={`mailto:${r.email}`}>{r.email}</a> : '—'}</td>
+                  <td data-label="Email" className={r.email ? '' : 'is-blank'}>{r.email ? <a href={`mailto:${r.email}`}>{r.email}</a> : 'Not given'}</td>
                   <td data-label="Places">{r.seats}<span className="sn-narrow"> {r.seats === 1 ? 'place' : 'places'}</span></td>
                   <td data-label="Reserved"><span className="sn-narrow">Reserved </span>{formatDay(r.created_at)}, {formatClock(r.created_at)}</td>
                   <td>
@@ -1945,13 +1945,13 @@ const HostPage = () => {
         <JoinSteps at={2} />
         <h1 className="display sn-gate-h">Introduce yourself</h1>
         <p className="lede">
-          A note to the Conscious team: who you are, and what you’d like to hold. Only the Conscious team reads it — your profile, the page
+          A note to the Conscious team: who you are, and what you’d like to hold. Only the Conscious team reads it. Your profile, the page
           people see, comes after we’ve said yes.
         </p>
         <div className="sn-gate-note">
           <p>
-            This is only for people who’d like to hold classes, workshops or events. Your account — your bookings and
-            orders — stays just as it is, and nothing is sent until you agree to our facilitator agreement.
+            This is only for people who’d like to hold classes, workshops or events. Your account (your bookings and
+            orders) stays just as it is, and nothing is sent until you agree to our facilitator agreement.
           </p>
           <p>Only here for your bookings? <Link className="sn-act" to="/account">Go to your account</Link></p>
         </div>

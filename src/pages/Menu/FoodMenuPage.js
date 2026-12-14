@@ -156,7 +156,7 @@ const FoodMenuPage = ({ products = [], onAddToCart, onProductClick, loading, err
 
       <div className="menu-hero">
         <h1 className="display">A season,<br />plated.</h1>
-        <p className="lede">Everything is plant-forward and made in-house. Start with what you're after — a plate, a pour, or something sweet.</p>
+        <p className="lede">Everything is plant-forward and made in-house. Start with what you're after: a plate, a pour, or something sweet.</p>
       </div>
 
       {loading && (
@@ -174,7 +174,7 @@ const FoodMenuPage = ({ products = [], onAddToCart, onProductClick, loading, err
         <div className="menu-empty">
           <p className="lede">
             Nothing from {(GROUP_META[activeGroup] || { name: catName(activeGroup) }).name.toLowerCase()} is
-            going out for delivery today. It's still on the menu in the cafe — message us and we'll tell you
+            going out for delivery today. It's still on the menu in the cafe. Message us and we'll tell you
             what's ready.
           </p>
         </div>

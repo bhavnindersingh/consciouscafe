@@ -28,7 +28,7 @@ const AREAS = [
 ];
 
 const HOURS = [
-  { d: 'Mon, Wed — Sun', h: '9:30 — 21:30' },
+  { d: 'Mon, Wed to Sun', h: '9:30 to 21:30' },
   { d: 'Last order', h: '21:30' },
   { d: 'Tuesday', h: 'Closed' },
 ];
@@ -37,7 +37,7 @@ const HOURS = [
 // Mise OS → Settings → Online orders) or, while that is off, by WhatsApp.
 const STEPS = [
   { k: 'Build your bag', t: 'Browse the menu and add what you want. Prices and dietary labels are live from our kitchen, so what you see is what we are cooking today.' },
-  { k: 'Send it over', t: 'Checkout opens WhatsApp with your order, address and any notes already written out. Send the message — or just call us instead.' },
+  { k: 'Send it over', t: 'Checkout opens WhatsApp with your order, address and any notes already written out. Send the message, or just call us instead.' },
   { k: 'We confirm', t: 'We reply with the total and a time. Payment is on delivery: cash, card, UPI or a wallet, whichever is easiest.' },
   { k: 'Eat well', t: 'Food leaves the pass hot and packed to travel, and usually reaches you 30 to 45 minutes after you order, depending on how far you are.' },
 ];
@@ -52,7 +52,7 @@ const ONLINE_STEPS = [
 const NOTES = [
   { k: 'Packed to travel', t: 'Biodegradable containers, no single-use plastic, and dishes chosen so they arrive the way they left the kitchen. Packaging is charged per dish and shown on your bill.' },
   { k: 'Cooked to order', t: 'Nothing sits under a lamp waiting for a driver. Bread, sauces and ferments are made in-house, the same as they are in the courtyard.' },
-  { k: 'No delivery fee', t: 'There is no minimum order, and delivery is free anywhere within 6 km of the café. Your bill shows every dish, the packaging and GST — that is all you pay.' },
+  { k: 'No delivery fee', t: 'There is no minimum order, and delivery is free anywhere within 6 km of the café. Your bill shows every dish, the packaging and GST. That is all you pay.' },
 ];
 
 const DeliveryInfo = () => {
@@ -84,7 +84,7 @@ const DeliveryInfo = () => {
         <div className="visit-hero-inner">
           <div style={{ maxWidth: 1500, margin: '0 auto', width: '100%' }}>
             <h1 className="display reveal">Conscious food,<br />delivered.</h1>
-            <p className="hero-sub reveal">The same kitchen, the same sourcing — packed to travel anywhere within 6 km of the café, across Auroville and Kuilapalayam.</p>
+            <p className="hero-sub reveal">The same kitchen, the same sourcing, packed to travel anywhere within 6 km of the café, across Auroville and Kuilapalayam.</p>
           </div>
         </div>
       </header>

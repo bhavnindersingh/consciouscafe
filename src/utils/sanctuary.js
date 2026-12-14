@@ -62,8 +62,8 @@ export function formatClock(iso, withPeriod = true) {
 
 /**
  * One line for a gathering's time.
- *   same day:  'Tue 11 Nov · 7 – 8:15 am'   or  'Tue 11 Nov · 11 am – 1 pm'
- *   multi-day: 'Sat 15 Nov, 10 am – Sun 16 Nov, 4 pm'
+ *   same day:  'Tue 11 Nov · 7 to 8:15 am'   or  'Tue 11 Nov · 11 am to 1 pm'
+ *   multi-day: 'Sat 15 Nov, 10 am to Sun 16 Nov, 4 pm'
  */
 export function formatWhen(startsIso, endsIso) {
   const s = new Date(startsIso);
@@ -73,12 +73,12 @@ export function formatWhen(startsIso, endsIso) {
   if (isoToIstParts(startsIso).date === isoToIstParts(endsIso).date) {
     return `${formatDay(startsIso)} · ${formatTimes(startsIso, endsIso)}`;
   }
-  return `${formatDay(startsIso)}, ${formatClock(startsIso)} – ${formatDay(endsIso)}, ${formatClock(endsIso)}`;
+  return `${formatDay(startsIso)}, ${formatClock(startsIso)} to ${formatDay(endsIso)}, ${formatClock(endsIso)}`;
 }
 
 /**
  * Just the time, for a list already under its day (the calendar pop-up):
- *   '7 – 8:15 am', '11 am – 1 pm', or '10 am – Sun 15 Nov, 4 pm' past midnight.
+ *   '7 to 8:15 am', '11 am to 1 pm', or '10 am to Sun 15 Nov, 4 pm' past midnight.
  */
 export function formatTimes(startsIso, endsIso) {
   const s = new Date(startsIso);
@@ -87,9 +87,9 @@ export function formatTimes(startsIso, endsIso) {
   if (!valid(e)) return formatClock(startsIso);
   if (isoToIstParts(startsIso).date === isoToIstParts(endsIso).date) {
     const samePeriod = parts(clockFmt, s).dayPeriod === parts(clockFmt, e).dayPeriod;
-    return `${samePeriod ? formatClock(startsIso, false) : formatClock(startsIso)} – ${formatClock(endsIso)}`;
+    return `${samePeriod ? formatClock(startsIso, false) : formatClock(startsIso)} to ${formatClock(endsIso)}`;
   }
-  return `${formatClock(startsIso)} – ${formatDay(endsIso)}, ${formatClock(endsIso)}`;
+  return `${formatClock(startsIso)} to ${formatDay(endsIso)}, ${formatClock(endsIso)}`;
 }
 
 /** 'Thursday 3 December' — the day picked on the calendar. */
@@ -100,8 +100,8 @@ export function formatLongDay(iso) {
 
 /**
  * The time in full, for the line under an event page's title:
- *   same day:  'Tuesday 1 December, 7 – 8:15 am'
- *   multi-day: 'Friday 4 December, 11 am – Sunday 6 December, 8 pm'
+ *   same day:  'Tuesday 1 December, 7 to 8:15 am'
+ *   multi-day: 'Friday 4 December, 11 am to Sunday 6 December, 8 pm'
  */
 export function formatWhenLong(startsIso, endsIso) {
   const s = new Date(startsIso);
@@ -111,14 +111,14 @@ export function formatWhenLong(startsIso, endsIso) {
   if (isoToIstParts(startsIso).date === isoToIstParts(endsIso).date) {
     return `${formatLongDay(startsIso)}, ${formatTimes(startsIso, endsIso)}`;
   }
-  return `${formatLongDay(startsIso)}, ${formatClock(startsIso)} – ${formatLongDay(endsIso)}, ${formatClock(endsIso)}`;
+  return `${formatLongDay(startsIso)}, ${formatClock(startsIso)} to ${formatLongDay(endsIso)}, ${formatClock(endsIso)}`;
 }
 
 /**
  * The event page's "When", in two lines: the day, then the time and how long.
- *   same day:   { day: 'Tuesday 10 November', time: '7 – 8:15 am · 1 h 15 min' }
- *   overnight:  { day: 'Thursday 31 December', time: '10 pm – Fri 1 Jan, 1 am · 3 hours' }
- *   multi-day:  { day: 'Friday 4 – Sunday 6 December', time: 'Starts 11 am, ends 8 pm · 3 days' }
+ *   same day:   { day: 'Tuesday 10 November', time: '7 to 8:15 am · 1 h 15 min' }
+ *   overnight:  { day: 'Thursday 31 December', time: '10 pm to Fri 1 Jan, 1 am · 3 hours' }
+ *   multi-day:  { day: 'Friday 4 to Sunday 6 December', time: 'Starts 11 am, ends 8 pm · 3 days' }
  * Under a day long it's one day, however late it ends; longer, the days span.
  */
 export function whenParts(startsIso, endsIso) {
@@ -133,8 +133,8 @@ export function whenParts(startsIso, endsIso) {
   const b = parts(longDayFmt, e);
   const sameMonth = a.month === b.month && isoToIstParts(startsIso).date.slice(0, 4) === isoToIstParts(endsIso).date.slice(0, 4);
   const day = sameMonth
-    ? `${a.weekday} ${a.day} – ${b.weekday} ${b.day} ${b.month}`
-    : `${formatLongDay(startsIso)} – ${formatLongDay(endsIso)}`;
+    ? `${a.weekday} ${a.day} to ${b.weekday} ${b.day} ${b.month}`
+    : `${formatLongDay(startsIso)} to ${formatLongDay(endsIso)}`;
   return { day, time: withLength(`Starts ${formatClock(startsIso)}, ends ${formatClock(endsIso)}`) };
 }
 
@@ -461,7 +461,7 @@ export function validateOffering(form, { needCover = false } = {}) {
   if (outside) {
     if (place.length < 2) errors.location = 'Write where it happens, so people can find it.';
     else if (place.length > LIMITS.locationMax) errors.location = 'A shorter place, please.';
-    else if (looksLikeSanctuary(place)) errors.location = 'That’s the Sanctuary — choose “At Conscious Sanctuary” above instead.';
+    else if (looksLikeSanctuary(place)) errors.location = 'That’s the Sanctuary. Choose “At Conscious Sanctuary” above instead.';
   }
 
   const startsAt = istToIso(form.startDate, form.startTime);
@@ -577,7 +577,7 @@ export function roomClashes(busy, wanted, mine = []) {
   return { taken, held };
 }
 
-/** One busy slot, the way the editor says it: '“Kirtan evening”, Fri 4 Dec, 7 – 9 pm'. */
+/** One busy slot, the way the editor says it: '“Kirtan evening”, Fri 4 Dec, 7 to 9 pm'. */
 export const busyLabel = (b) => `${b.title ? `“${b.title}”, ` : ''}${formatWhen(b.starts_at, b.ends_at)}`;
 
 /** The message when the Sanctuary is taken — the same words the database uses. */
@@ -679,7 +679,7 @@ export function seatsTaken(rsvps) {
 /** What a visitor reads when sanctuary_rsvp() refuses. */
 export function rsvpErrorMessage(error) {
   const key = error && String(error.message || '').trim();
-  return RSVP_ERROR_COPY[key] || 'Something went wrong — please try again, or message us on WhatsApp.';
+  return RSVP_ERROR_COPY[key] || 'Something went wrong. Please try again, or message us on WhatsApp.';
 }
 
 const calStamp = (iso) => new Date(iso).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
@@ -786,7 +786,7 @@ export function repeatLabel(weekdays, { long = false } = {}) {
 /** The IST weekdays a set of gatherings fall on — for repeatLabel(). */
 export const weekdaysOf = (rows) => [...new Set(rows.map((o) => weekdayOf(isoToIstParts(o.starts_at).date)))];
 
-export const SERIES_TOO_FAR = `Up to ${LIMITS.seriesMaxMonths} months ahead at a time — pick an earlier last date. You can add more dates later.`;
+export const SERIES_TOO_FAR = `Up to ${LIMITS.seriesMaxMonths} months ahead at a time. Pick an earlier last date. You can add more dates later.`;
 
 /**
  * The repeat part of the editor → { errors, dates }. `form.repeat` is 'once' or
@@ -805,7 +805,7 @@ export function validateRepeat(form, { min = 2, maxUntil = seriesMaxUntil(form.s
   if (errors.repeat) return { errors, dates: [] };
   const dates = seriesDates(form.startDate, form.untilDate, form.weekdays);
   if (dates.length < min) {
-    errors.repeat = min > 1 ? 'That gives only one date — choose “Once”, or more days.' : 'None of those days fall before the last date. Pick a later one.';
+    errors.repeat = min > 1 ? 'That gives only one date. Choose “Once”, or more days.' : 'None of those days fall before the last date. Pick a later one.';
   }
   return { errors, dates };
 }

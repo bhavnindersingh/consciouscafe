@@ -66,7 +66,7 @@ export default function SlotCalendar({ bookAheadDays, open = false, slotMinutes,
         {weeks.length > 1 && (
           <div className="wl-cal-nav">
             <button type="button" className="wl-cal-step" onClick={() => setWeek((w) => w - 1)} disabled={week === 0} aria-label="Earlier week">‹</button>
-            <span className="wl-cal-range" aria-live="polite">{formatDay(iso(start))} – {formatDay(iso(last))}</span>
+            <span className="wl-cal-range" aria-live="polite">{formatDay(iso(start))} to {formatDay(iso(last))}</span>
             <button type="button" className="wl-cal-step" onClick={() => setWeek((w) => w + 1)} disabled={week >= weeks.length - 1} aria-label="Later week">›</button>
           </div>
         )}
@@ -107,7 +107,7 @@ export default function SlotCalendar({ bookAheadDays, open = false, slotMinutes,
               <span className="wl-cal-slot is-unavailable">Unavailable</span>
             </p>
           )}
-          {open && !anyOpen && <p className="wl-step-hint">Nothing open this week — try the next one.</p>}
+          {open && !anyOpen && <p className="wl-step-hint">Nothing open this week. Try the next one.</p>}
         </>
       )}
     </section>

@@ -275,7 +275,7 @@ test('a visitor: the organiser’s name links to their profile', async () => {
 test('the organiser on their own event: their own words for it, and where to manage it', async () => {
   useAuth.mockImplementation(() => ({ user: { id: HOST, email: 'linda@example.com', user_metadata: {} }, loading: false }));
   await open(base);
-  expect(text('.sn-owner-note')).toContain('You organise this — this is the page your guests see.');
+  expect(text('.sn-owner-note')).toContain('You organise this. This is the page your guests see.');
   expect($$('.sn-owner-note a').map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
     ['Edit this event', `/sanctuary/host/edit/${ID}`],
     ['See your guests', `/sanctuary/host/rsvps/${ID}`],

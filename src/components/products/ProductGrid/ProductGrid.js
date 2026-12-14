@@ -100,7 +100,7 @@ function Signatures({ products, onProductClick }) {
    closing where it began. The kitchen's three habits sit under it. */
 function Practice() {
   const items = [
-    { h: 'Plates that begin with the garden', p: 'Vegetables lead, proteins follow. Vegan by default, never by compromise — flavour first, always.' },
+    { h: 'Plates that begin with the garden', p: 'Vegetables lead, proteins follow. Vegan by default, never by compromise. Flavour first, always.' },
     { h: 'Grown within reach of our doors', p: 'Millets, roots and greens from farms around Auroville. We cook the season, so the menu changes with the year.' },
     { h: 'A kitchen that closes its loops', p: 'Peels become stock, stems become pesto, ferments carry nothing to the bin. Restraint is the recipe.' },
   ];
@@ -151,7 +151,7 @@ function Place() {
             One place, several ways to be well
           </Reveal>
           <Reveal delay={2} as="p" className="lede home-place-lede">
-            Food is one of them. Beside the kitchen are a yoga shala and gym, a temple, an ice bath and an Ayurvedic sauna — and classes, workshops and evenings gather here.
+            Food is one of them. Beside the kitchen are a yoga shala and gym, a temple, an ice bath and an Ayurvedic sauna, and classes, workshops and evenings gather here.
           </Reveal>
         </div>
 
@@ -192,7 +192,7 @@ function Cafe({ products, onProductClick }) {
         <div className="home-place-head home-cafe-head">
           <Reveal as="h2" className="display home-cafe-h"><span id="cafe-h">Eat like the earth is watching</span></Reveal>
           <Reveal delay={2} as="p" className="lede home-place-lede">
-            We cook with what the season offers — grains, roots, leaf and ferment — and let restraint do the seasoning. Nothing rushed, nothing wasted, everything considered.
+            We cook with what the season offers (grains, roots, leaf and ferment) and let restraint do the seasoning. Nothing rushed, nothing wasted, everything considered.
           </Reveal>
         </div>
 
@@ -223,7 +223,7 @@ function Organise() {
         <div className="home-host-copy">
           <h2 id="host-h" className="home-host-h">Teach, make or gather people? Organise it with us.</h2>
           <p className="home-host-line">
-            A class, a workshop or an evening — in the Sanctuary, or at your own space around Auroville.
+            A class, a workshop or an evening, in the Sanctuary or at your own space around Auroville.
             The Conscious team looks at each event before it goes live.
           </p>
         </div>

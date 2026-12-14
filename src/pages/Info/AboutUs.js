@@ -22,7 +22,7 @@ const FOUNDERS = [
 ];
 
 const VALUES = [
-  { n: 'Mindfulness', p: 'Presence and intention in every plate, pour and pause — the practice that holds the rest together.' },
+  { n: 'Mindfulness', p: 'Presence and intention in every plate, pour and pause: the practice that holds the rest together.' },
   { n: 'Sustainability', p: 'Sustainable food economics and eco-conscious habits, from sourcing along Auroville Road to a kitchen that wastes nothing.' },
   { n: 'Community', p: 'A welcoming, shared space built for connection, conversation and unhurried growth.' },
   { n: 'Natural living', p: 'The flavours of nature, celebrated through wholesome, plant-forward, conscious choices.' },
@@ -57,7 +57,7 @@ const AboutUs = () => {
         <div className="story-hero-head">
           <Reveal delay={1}>
             <h1 className="display">
-              A love of food, yoga &amp; community — set one table.
+              A love of food, yoga &amp; community set one table.
             </h1>
           </Reveal>
           <Reveal delay={2}>
@@ -83,12 +83,12 @@ const AboutUs = () => {
           <div className="sm-body">
             <Reveal>
               <p className="sm-lead">
-                A shared love for food, yoga, and community brought our founders — Kirtana, Zulfi, Bhavninder and Pallavi — together, around a single idea: a vibrant, healthy community built on wellness, sustainable food, and a place to belong.
+                A shared love for food, yoga, and community brought our founders (Kirtana, Zulfi, Bhavninder and Pallavi) together, around a single idea: a vibrant, healthy community built on wellness, sustainable food, and a place to belong.
               </p>
             </Reveal>
             <Reveal delay={1}>
               <p className="sm-para">
-                We try to infuse mindfulness into every part of how we live and work — a foundation of presence and purpose. By keeping to it, we hope to slowly share that sense of balance with you, and to keep growing and learning together.
+                We try to infuse mindfulness into every part of how we live and work, as a foundation of presence and purpose. By keeping to it, we hope to slowly share that sense of balance with you, and to keep growing and learning together.
               </p>
             </Reveal>
           </div>

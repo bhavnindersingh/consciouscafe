@@ -109,7 +109,7 @@ export default function SanctuaryHero({ events = [], onSeeWhatsOn }) {
     <header
       className={`sn-hero${still ? ' is-still' : ''}`}
       aria-roledescription="carousel"
-      aria-label="Conscious Sanctuary — what’s on"
+      aria-label="Conscious Sanctuary: what’s on"
       onKeyDown={onKey}
       onTouchStart={(e) => { swipe.current = e.touches[0].clientX; }}
       onTouchEnd={(e) => {
@@ -119,7 +119,7 @@ export default function SanctuaryHero({ events = [], onSeeWhatsOn }) {
         if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1);
       }}
     >
-      <h1 className="sr-only">Conscious Sanctuary — classes, workshops and events</h1>
+      <h1 className="sr-only">Conscious Sanctuary: classes, workshops and events</h1>
       {slides.map((s, i) => (
         <div
           key={s.key}

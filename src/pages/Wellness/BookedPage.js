@@ -87,7 +87,7 @@ const BookedPage = () => {
 
           <Reveal delay={3} className="wl-result-acts">
             {view === 'confirmed' && known && (
-              <a className="btn" href={googleCalendarUrl({ title: `${info.serviceName || 'Ice bath & sauna'} — Conscious Sanctuary`, starts_at: info.slotStart, ends_at: info.slotEnd, location: DEFAULT_LOCATION }, pageUrl)} target="_blank" rel="noopener noreferrer">
+              <a className="btn" href={googleCalendarUrl({ title: `${info.serviceName || 'Ice bath & sauna'} at Conscious Sanctuary`, starts_at: info.slotStart, ends_at: info.slotEnd, location: DEFAULT_LOCATION }, pageUrl)} target="_blank" rel="noopener noreferrer">
                 Add to Google Calendar
               </a>
             )}
@@ -98,7 +98,7 @@ const BookedPage = () => {
 
           {(view === 'confirmed' || view === 'pending' || view === 'waiting') && (
             <p className="wl-cancel-line">
-              Need to cancel? Call or WhatsApp <a href={CAFE_WHATSAPP_URL} target="_blank" rel="noopener noreferrer">{CAFE_PHONE}</a> — we refund in full.
+              Need to cancel? Call or WhatsApp <a href={CAFE_WHATSAPP_URL} target="_blank" rel="noopener noreferrer">{CAFE_PHONE}</a>. We refund in full.
             </p>
           )}
         </div>

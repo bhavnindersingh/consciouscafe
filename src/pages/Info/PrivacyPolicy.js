@@ -11,11 +11,11 @@ const sections = [
       <>
         <p>We collect only what we need to serve you well:</p>
         <ul>
-          <li><strong>Details you give us</strong> — your name, phone number and email when you place an order, book a table, reserve a wellness session or workshop, or get in touch.</li>
-          <li><strong>Order and dietary information</strong> — what you order, delivery addresses, and any allergies or dietary preferences you share so we can prepare your food safely.</li>
-          <li><strong>Wellness information</strong> — relevant health details you choose to share before an ice bath, sauna or yogashala session, so we can advise you and keep the session safe.</li>
-          <li><strong>Payment details</strong> — processed securely by our payment partners. We do not store your card numbers.</li>
-          <li><strong>Website usage</strong> — basic information such as pages viewed and device type, collected through cookies and analytics to help the site work and improve.</li>
+          <li><strong>Details you give us</strong>: your name, phone number and email when you place an order, book a table, reserve a wellness session or workshop, or get in touch.</li>
+          <li><strong>Order and dietary information</strong>: what you order, delivery addresses, and any allergies or dietary preferences you share so we can prepare your food safely.</li>
+          <li><strong>Wellness information</strong>: relevant health details you choose to share before an ice bath, sauna or yogashala session, so we can advise you and keep the session safe.</li>
+          <li><strong>Payment details</strong>: processed securely by our payment partners. We do not store your card numbers.</li>
+          <li><strong>Website usage</strong>: basic information such as pages viewed and device type, collected through cookies and analytics to help the site work and improve.</li>
         </ul>
       </>
     ),

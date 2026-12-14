@@ -136,7 +136,7 @@ describe('search, and the organisers beside it', () => {
     await type('stillness');
     expect(organisers()).toEqual([['Mira', '/sanctuary/hosts/h-mira']]);
     expect(listed()).toContain('Nothing at the Sanctuary matches “stillness”.');
-    expect(listed()).toContain('the organisers it found are above');
+    expect(listed()).toContain('The organisers it found are above');
     expect(listed()).not.toContain('Become an organiser'); // not the quiet-calendar note
     const clear = [...el.querySelectorAll('.sn-empty button')].find((b) => b.textContent === 'Clear search');
     await act(async () => { clear.click(); });

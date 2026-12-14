@@ -46,15 +46,15 @@ describe('labels', () => {
   });
 
   test('one line for the time, same day and multi-day', () => {
-    expect(formatWhen(SEVEN_IST, '2026-11-10T02:45:00Z')).toBe('Tue 10 Nov · 7 – 8:15 am');
-    expect(formatWhen('2026-11-10T05:30:00Z', '2026-11-10T07:30:00Z')).toBe('Tue 10 Nov · 11 am – 1 pm');
-    expect(formatWhen('2026-11-14T04:30:00Z', '2026-11-15T10:30:00Z')).toBe('Sat 14 Nov, 10 am – Sun 15 Nov, 4 pm');
+    expect(formatWhen(SEVEN_IST, '2026-11-10T02:45:00Z')).toBe('Tue 10 Nov · 7 to 8:15 am');
+    expect(formatWhen('2026-11-10T05:30:00Z', '2026-11-10T07:30:00Z')).toBe('Tue 10 Nov · 11 am to 1 pm');
+    expect(formatWhen('2026-11-14T04:30:00Z', '2026-11-15T10:30:00Z')).toBe('Sat 14 Nov, 10 am to Sun 15 Nov, 4 pm');
   });
 
   test('formatTimes: just the time, for a list under its day', () => {
-    expect(formatTimes(SEVEN_IST, '2026-11-10T02:45:00Z')).toBe('7 – 8:15 am');
-    expect(formatTimes('2026-11-10T05:30:00Z', '2026-11-10T07:30:00Z')).toBe('11 am – 1 pm');
-    expect(formatTimes('2026-11-14T04:30:00Z', '2026-11-15T10:30:00Z')).toBe('10 am – Sun 15 Nov, 4 pm');
+    expect(formatTimes(SEVEN_IST, '2026-11-10T02:45:00Z')).toBe('7 to 8:15 am');
+    expect(formatTimes('2026-11-10T05:30:00Z', '2026-11-10T07:30:00Z')).toBe('11 am to 1 pm');
+    expect(formatTimes('2026-11-14T04:30:00Z', '2026-11-15T10:30:00Z')).toBe('10 am to Sun 15 Nov, 4 pm');
     expect(formatTimes(SEVEN_IST, 'nonsense')).toBe('7 am');
     expect(formatTimes('nonsense', SEVEN_IST)).toBe('');
   });
@@ -65,21 +65,21 @@ describe('labels', () => {
   });
 
   test('formatWhenLong: the event page’s line, same day and multi-day', () => {
-    expect(formatWhenLong(SEVEN_IST, '2026-11-10T02:45:00Z')).toBe('Tuesday 10 November, 7 – 8:15 am');
-    expect(formatWhenLong('2026-11-10T05:30:00Z', '2026-11-10T07:30:00Z')).toBe('Tuesday 10 November, 11 am – 1 pm');
-    expect(formatWhenLong('2026-12-04T05:30:00Z', '2026-12-06T14:30:00Z')).toBe('Friday 4 December, 11 am – Sunday 6 December, 8 pm');
+    expect(formatWhenLong(SEVEN_IST, '2026-11-10T02:45:00Z')).toBe('Tuesday 10 November, 7 to 8:15 am');
+    expect(formatWhenLong('2026-11-10T05:30:00Z', '2026-11-10T07:30:00Z')).toBe('Tuesday 10 November, 11 am to 1 pm');
+    expect(formatWhenLong('2026-12-04T05:30:00Z', '2026-12-06T14:30:00Z')).toBe('Friday 4 December, 11 am to Sunday 6 December, 8 pm');
     expect(formatWhenLong(SEVEN_IST, 'nonsense')).toBe('Tuesday 10 November, 7 am');
     expect(formatWhenLong('nonsense', SEVEN_IST)).toBe('');
   });
 
   test('whenParts: the event page’s When in two lines — the day, then the time and how long', () => {
-    expect(whenParts(SEVEN_IST, '2026-11-10T02:45:00Z')).toEqual({ day: 'Tuesday 10 November', time: '7 – 8:15 am · 1 h 15 min' });
-    expect(whenParts('2026-11-10T05:30:00Z', '2026-11-10T07:30:00Z')).toEqual({ day: 'Tuesday 10 November', time: '11 am – 1 pm · 2 hours' });
+    expect(whenParts(SEVEN_IST, '2026-11-10T02:45:00Z')).toEqual({ day: 'Tuesday 10 November', time: '7 to 8:15 am · 1 h 15 min' });
+    expect(whenParts('2026-11-10T05:30:00Z', '2026-11-10T07:30:00Z')).toEqual({ day: 'Tuesday 10 November', time: '11 am to 1 pm · 2 hours' });
     // past midnight but under a day: still the day it starts
-    expect(whenParts('2026-12-31T16:30:00Z', '2026-12-31T19:30:00Z')).toEqual({ day: 'Thursday 31 December', time: '10 pm – Fri 1 Jan, 1 am · 3 hours' });
+    expect(whenParts('2026-12-31T16:30:00Z', '2026-12-31T19:30:00Z')).toEqual({ day: 'Thursday 31 December', time: '10 pm to Fri 1 Jan, 1 am · 3 hours' });
     // over days: the days span, and when it starts and ends
-    expect(whenParts('2026-12-04T05:30:00Z', '2026-12-06T14:30:00Z')).toEqual({ day: 'Friday 4 – Sunday 6 December', time: 'Starts 11 am, ends 8 pm · 3 days' });
-    expect(whenParts('2026-11-30T04:30:00Z', '2026-12-02T11:30:00Z')).toEqual({ day: 'Monday 30 November – Wednesday 2 December', time: 'Starts 10 am, ends 5 pm · 3 days' });
+    expect(whenParts('2026-12-04T05:30:00Z', '2026-12-06T14:30:00Z')).toEqual({ day: 'Friday 4 to Sunday 6 December', time: 'Starts 11 am, ends 8 pm · 3 days' });
+    expect(whenParts('2026-11-30T04:30:00Z', '2026-12-02T11:30:00Z')).toEqual({ day: 'Monday 30 November to Wednesday 2 December', time: 'Starts 10 am, ends 5 pm · 3 days' });
     expect(whenParts(SEVEN_IST, 'nonsense')).toEqual({ day: 'Tuesday 10 November', time: '7 am' });
     expect(whenParts('nonsense', SEVEN_IST)).toEqual({ day: '', time: '' });
   });
@@ -214,7 +214,7 @@ describe('validateOffering', () => {
   test('outside the Sanctuary it needs a place — and not the Sanctuary typed in', () => {
     const out = { ...good, where: 'outside' };
     expect(validateOffering(out).errors.location).toBe('Write where it happens, so people can find it.');
-    expect(validateOffering({ ...out, location: 'conscious  sanctuary, auroville rd' }).errors.location).toMatch(/choose “At Conscious Sanctuary”/);
+    expect(validateOffering({ ...out, location: 'conscious  sanctuary, auroville rd' }).errors.location).toMatch(/Choose “At Conscious Sanctuary”/);
     const { errors, value } = validateOffering({ ...out, location: ' The Clay House, Auroville ' });
     expect(errors).toEqual({});
     expect(value).toMatchObject({ at_sanctuary: false, location: 'The Clay House, Auroville' });
@@ -593,7 +593,7 @@ describe('weekly series', () => {
     expect(validateRepeat({ ...base, untilDate: '2026-11-12' }).errors.repeat).toMatch(/only one date/);
     // one rule, in time: up to 3 months after the first date, however many days
     expect(validateRepeat({ ...base, untilDate: '2027-02-10' }).errors).toEqual({});
-    expect(validateRepeat({ ...base, untilDate: '2027-02-11' }).errors.repeat).toMatch(/^Up to 3 months ahead at a time .* add more dates later\.$/);
+    expect(validateRepeat({ ...base, untilDate: '2027-02-11' }).errors.repeat).toMatch(/^Up to 3 months ahead at a time\. .* add more dates later\.$/);
     const daily = validateRepeat({ ...base, weekdays: [1, 2, 3, 4, 5, 6, 0], untilDate: '2027-02-10' });
     expect(daily.errors).toEqual({});
     expect(daily.dates).toHaveLength(93);
@@ -710,7 +710,7 @@ describe('one room', () => {
   });
 
   test('the message names what is on', () => {
-    expect(roomTakenMessage(kirtan)).toBe('The Sanctuary is taken then: “Kirtan evening”, Fri 4 Dec · 7 – 9 pm. Pick another time, or choose somewhere else.');
+    expect(roomTakenMessage(kirtan)).toBe('The Sanctuary is taken then: “Kirtan evening”, Fri 4 Dec · 7 to 9 pm. Pick another time, or choose somewhere else.');
   });
 });
 
@@ -791,7 +791,7 @@ describe('changing a weekly class’s later dates', () => {
   test('validateRepeat for later dates: one date is enough; none is an error, never “take everything off”', () => {
     const form = { repeat: 'weekly', startDate: '2026-11-23', weekdays: [1], untilDate: '2026-11-23' };
     expect(validateRepeat(form, { min: 1 })).toEqual({ errors: {}, dates: ['2026-11-23'] });
-    expect(validateRepeat(form).errors.repeat).toBe('That gives only one date — choose “Once”, or more days.');
+    expect(validateRepeat(form).errors.repeat).toBe('That gives only one date. Choose “Once”, or more days.');
     expect(validateRepeat({ ...form, weekdays: [] }, { min: 1 }).errors.repeat).toBe('Pick at least one day.');
     expect(validateRepeat({ ...form, weekdays: [2] }, { min: 1 })).toEqual({ errors: { repeat: 'None of those days fall before the last date. Pick a later one.' }, dates: [] });
     expect(seriesSummary(['2026-11-23'])).toBe('1 date · Mon 23 Nov');

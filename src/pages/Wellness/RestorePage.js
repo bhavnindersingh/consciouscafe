@@ -64,7 +64,7 @@ function Room({ room }) {
 
 const CancelLine = () => (
   <p className="wl-cancel-line">
-    Need to cancel? Call or WhatsApp <a href={CAFE_WHATSAPP_URL} target="_blank" rel="noopener noreferrer">{CAFE_PHONE}</a> — we refund in full.{' '}
+    Need to cancel? Call or WhatsApp <a href={CAFE_WHATSAPP_URL} target="_blank" rel="noopener noreferrer">{CAFE_PHONE}</a>. We refund in full.{' '}
     <a href="/terms-of-service#sanctuary-payments">Payment and refund terms</a>.
   </p>
 );
@@ -202,7 +202,7 @@ const RestorePage = () => {
   const faqs = [
     ['Is it for first-timers?', 'Yes. It’s simple and well-held, so first-timers and regulars alike can settle in and breathe.'],
     ['Can I do both?', `Yes. The sauna and the ice bath sit side by side, so you${closed ? '’ll be able to' : ' can'} book the hot-and-cold contrast ritual as one session.`],
-    ['Where is it?', 'At the Conscious Sanctuary on Auroville Road, beside Conscious Café — a short drive from Pondicherry.'],
+    ['Where is it?', 'At the Conscious Sanctuary on Auroville Road, beside Conscious Café, a short drive from Pondicherry.'],
     open && ['How do I cancel?', `Call or WhatsApp ${CAFE_PHONE} and we refund your booking in full.`],
   ].filter(Boolean);
 
@@ -281,13 +281,13 @@ const RestorePage = () => {
 
             <Step id="wl-h-time" title="Pick a time" note={settings.slot_minutes ? `${settings.slot_minutes} minutes` : null}>
               {!service ? (
-                <p className="wl-step-hint">Choose a session first — each one has its own times.</p>
+                <p className="wl-step-hint">Choose a session first. Each one has its own times.</p>
               ) : !week || (week.loading && !week.rows.length) ? (
                 <Spinner label="Finding times" />
               ) : week.error && !week.rows.length ? (
                 <p className="wl-step-hint">We couldn’t load the times. <button type="button" className="sn-act strong" onClick={() => loadWeek(chunk)}>Try again</button></p>
               ) : daySlots.length === 0 ? (
-                <p className="wl-empty-day">No times on this day — pick another.</p>
+                <p className="wl-empty-day">No times on this day. Pick another.</p>
               ) : (
                 <div className="wl-slots" role="radiogroup" aria-labelledby="wl-h-time" onKeyDown={onRadioKeys}>
                   {daySlots.map((s, i) => {
@@ -344,7 +344,7 @@ const RestorePage = () => {
             <dl className="sn-facts">
               <div><dt>Session</dt>{chosen ? <dd>{chosen.name}</dd> : <dd className="wl-pending">choose one</dd>}</div>
               <div><dt>When</dt>{picked ? <dd>{slotLine(picked.slot_start, picked.slot_end)}</dd> : <dd className="wl-pending">pick a day and time</dd>}</div>
-              <div><dt>Places</dt>{picked ? <dd>{seats} {seats === 1 ? 'person' : 'people'}</dd> : <dd className="wl-pending">—</dd>}</div>
+              <div><dt>Places</dt>{picked ? <dd>{seats} {seats === 1 ? 'person' : 'people'}</dd> : <dd className="wl-pending">pick a time first</dd>}</div>
             </dl>
             {bill ? (
               <dl className="wl-sum">
