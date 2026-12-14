@@ -8,14 +8,21 @@
  * migration 20261212100000; the database stamps the time). Changing the words
  * means a new version AND a new `updated` — never edit the text under an old
  * version, or the record no longer says what was agreed. Organisers who agreed
- * to an older version aren't asked again by the site.
+ * to an older version (or to none) are asked on their dashboard, and must agree
+ * before they send a paid event for review (needsAgreement; they record it
+ * through sanctuary_accept_agreement, POS migration 20261214100000).
  *
- * Section 6: the laws of India and Tamil Nadu, and the courts of Tamil Nadu (the
+ * 2026-12-14: guests pay online for paid events. Section 1 says the Space takes
+ * bookings and payment; section 6, Payments and payouts, is new (the owners'
+ * decisions, 2026-12-14: the Space keeps 10% of the price, Razorpay's charge is
+ * deducted, payment within 7 days after the Activity, full refunds).
+ *
+ * Section 7: the laws of India and Tamil Nadu, and the courts of Tamil Nadu (the
  * owners' choice, 2026-12-12) — not Pondicherry, unlike the Terms of Service.
  */
 export const FACILITATOR_AGREEMENT = {
-  version: '2026-12-12',
-  updated: '12 December 2026',
+  version: '2026-12-14',
+  updated: '14 December 2026',
   title: 'Facilitator Agreement and Liability Release',
   fullTitle: 'Conscious Sanctuary: Facilitator Agreement and Liability Release',
   sections: [
@@ -24,7 +31,7 @@ export const FACILITATOR_AGREEMENT = {
       title: 'Parties and role',
       paragraphs: [
         'This agreement is between Conscious Sanctuary (“the Space”) and the person signing below (“the Facilitator”), who will conduct a class, workshop, program or event of any kind, whether physical, creative or performance-based (“the Activities”), at the Space.',
-        'The Space provides the venue only. The Facilitator runs the Activities independently and is not an employee, partner or agent of the Space. The Space has no relationship with the participants, who attend the Facilitator’s Activities.',
+        'The Space provides the venue and, for Activities with a price, takes bookings and payment from participants on the Facilitator’s behalf (see Payments and payouts). The Facilitator runs the Activities independently and is not an employee, partner or agent of the Space. Apart from taking bookings and payments, the Space has no relationship with the participants, who attend the Facilitator’s Activities.',
       ],
     },
     {
@@ -56,6 +63,15 @@ export const FACILITATOR_AGREEMENT = {
       ],
     },
     {
+      id: 'payments',
+      title: 'Payments and payouts',
+      paragraphs: [
+        'When an Activity has a price, participants reserve and pay for their places online on the Space’s website, and the Space collects the payment on the Facilitator’s behalf through its payment provider, Razorpay. The Facilitator sets the price per person. The Space adds the applicable tax (currently 5%) at checkout and accounts for it. The Facilitator will not ask participants who paid online for any further payment for the same place.',
+        'For each place that is kept, the Space keeps 10% of the price (before tax) as its fee, and Razorpay’s charge for that payment is also deducted. The rest is owed to the Facilitator. The Space pays it by bank transfer or UPI within 7 days after the Activity, with a breakdown of what was paid and deducted. The Facilitator is responsible for any tax on what they are paid.',
+        'A participant whose place is cancelled before the Activity begins, or who cannot be given a place, is refunded in full, tax included, and nothing is owed to the Facilitator for that place. If the Facilitator or the Space cancels an Activity, every participant who paid is refunded in full.',
+      ],
+    },
+    {
       id: 'governing-law',
       title: 'Governing law and acknowledgement',
       paragraphs: [
@@ -64,3 +80,9 @@ export const FACILITATOR_AGREEMENT = {
     },
   ],
 };
+
+/** An organiser who hasn't agreed to this version yet (an older one, or none on record). */
+export function needsAgreement(host) {
+  const v = host?.agreement_version;
+  return !v || v < FACILITATOR_AGREEMENT.version;
+}

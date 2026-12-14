@@ -9,7 +9,7 @@ import {
 } from '../../services/sanctuaryService';
 import { OFFERING_KINDS, LIMITS, IMAGE_TYPES, VIDEO_TYPES, WEEKDAYS, PHOTO_PICK_MAX_BYTES } from '../../constants/sanctuary';
 import {
-  emptyOfferingForm, offeringToForm, duplicateForm, validateOffering, splitHostOfferings,
+  emptyOfferingForm, offeringToForm, duplicateForm, againForm, validateOffering, splitHostOfferings,
   seatsTaken, formatWhen, canPublish, isPast, isUuid, formatDay, formatClock,
   groupHostSeries, repeatLabel, weekdaysOf, weekdayOf, addDays, validateRepeat, seriesRows,
   seriesSummary, durationMinutes, durationLabel, istToIso, parseVideoLink, elsewhere,
@@ -26,6 +26,7 @@ import SignInCard, { notOpenYet } from './SignInCard';
 import EventCard from './EventCard';
 import PhotoFramer from './PhotoFramer';
 import AgreementDialog from './AgreementDialog';
+import { AgreementGate, AgreementNote, useAgreementGate } from './agreementGate';
 import { FACILITATOR_AGREEMENT } from '../../data/facilitatorAgreement';
 import usePaymentState from '../../hooks/usePaymentState';
 import './sanctuary.css';
@@ -316,16 +317,19 @@ function stateLine(o, s) {
  * One event's actions — the same on its row (Past, a weekly class's dates) and
  * on its card (Upcoming): the first always show, the rest fold into More.
  */
-function eventActs({ o, s, t, nested, copied, onCopy, act }) {
+function eventActs({ o, s, t, nested, copied, onCopy, act, agreeFirst }) {
   const past = isPast(o);
+  // held or cancelled: a new copy to change and send for review (the old one stays as it was)
+  const again = s === 'done' || s === 'cancelled';
   const editTo = `/sanctuary/host/edit/${o.id}`;
   return {
     main: <>
+      {again && <Link className="sn-act strong" to="/sanctuary/host/new" state={{ againOf: o.id }}>Publish again</Link>}
       {s === 'sent_back' && <Link className="sn-act strong" to={editTo}>Make changes</Link>}
       {s === 'expired' && <Link className="sn-act strong" to={editTo}>Change the date</Link>}
       {(s === 'draft' || s === 'sent_back') && canPublish(o) && (hasCover(o)
         // a sent-back event: changed (and saved as a draft), it goes back from here
-        ? <button className={`sn-act${s === 'draft' ? ' strong' : ''}`} onClick={() => act(async () => { await checkRoom([o]); await setGatheringStatus(o.id, 'in_review'); }, 'Sent for review. You’ll hear by email when it’s live.')}>{s === 'sent_back' ? 'Send again' : 'Send for review'}</button>
+        ? <button className={`sn-act${s === 'draft' ? ' strong' : ''}`} onClick={() => act(async () => { await agreeFirst([o]); await checkRoom([o]); await setGatheringStatus(o.id, 'in_review'); }, 'Sent for review. You’ll hear by email when it’s live.')}>{s === 'sent_back' ? 'Send again' : 'Send for review'}</button>
         // no cover photo: it can't go to the Conscious team yet, so the way there is the editor
         : s === 'draft' && <Link className="sn-act strong" to={editTo}>Add a cover photo</Link>
       )}
@@ -336,7 +340,7 @@ function eventActs({ o, s, t, nested, copied, onCopy, act }) {
       o.status === 'in_review' && (
         <button key="w" className="sn-act" onClick={() => act(() => setGatheringStatus(o.id, 'draft'))}>Move back to drafts</button>
       ),
-      !nested && <Link key="d" className="sn-act" to="/sanctuary/host/new" state={{ duplicateOf: o.id }}>Duplicate</Link>,
+      !nested && !again && <Link key="d" className="sn-act" to="/sanctuary/host/new" state={{ duplicateOf: o.id }}>Duplicate</Link>,
       o.status === 'published' && !past && (
         <button key="c" className="sn-act" onClick={() => onCopy(o.id)}>{copied === o.id ? 'Copied' : 'Copy link'}</button>
       ),
@@ -368,7 +372,8 @@ function HostRow({ o, taken, copied, onCopy, act, nested = false }) {
   const titleTo = openTo(o);
   const line = stateLine(o, s);
   const booked = bookedLine(o, t);
-  const { main, more } = eventActs({ o, s, t, nested, copied, onCopy, act });
+  const { agreeFirst } = useAgreementGate();
+  const { main, more } = eventActs({ o, s, t, nested, copied, onCopy, act, agreeFirst });
   return (
     <li className={`sn-hrow st-${s}${nested ? ' nested' : ''}`}>
       <DateTile iso={o.starts_at} small />
@@ -442,7 +447,8 @@ function HostCard({ o, taken, copied, onCopy, act }) {
   const s = hostEventState(o);
   const line = stateLine(o, s);
   const booked = bookedLine(o, t);
-  const { main, more } = eventActs({ o, s, t, nested: false, copied, onCopy, act });
+  const { agreeFirst } = useAgreementGate();
+  const { main, more } = eventActs({ o, s, t, nested: false, copied, onCopy, act, agreeFirst });
   return (
     <li className={`sn-hcard st-${s}`}>
       <div className="sn-hcard-card">
@@ -470,6 +476,7 @@ function HostCard({ o, taken, copied, onCopy, act }) {
  */
 function SeriesCard({ rows, taken, copied, onCopy, act }) {
   const [open, setOpen] = useState(false);
+  const { agreeFirst } = useAgreementGate();
   // where its dates stand, most urgent first: one word when they agree, counts when they don't
   const states = hostStateCounts(rows, { dates: true });
   const lead = states[0][0];
@@ -499,7 +506,7 @@ function SeriesCard({ rows, taken, copied, onCopy, act }) {
             main={<>
               <button className="sn-act" aria-expanded={open} onClick={() => setOpen((v) => !v)}>{open ? 'Hide dates' : 'Show dates'}</button>
               {drafts.some(canPublish) && (drafts.every(hasCover)
-                ? <button className="sn-act strong" onClick={() => act(async () => { await checkRoom(drafts); await setSeriesStatus(first.series_id, 'draft', 'in_review'); }, 'All dates sent for review. You’ll hear by email when they’re live.')}>Send all for review</button>
+                ? <button className="sn-act strong" onClick={() => act(async () => { await agreeFirst(drafts); await checkRoom(drafts); await setSeriesStatus(first.series_id, 'draft', 'in_review'); }, 'All dates sent for review. You’ll hear by email when they’re live.')}>Send all for review</button>
                 // the dates share their photos, so "this and later dates" gives every one its cover
                 : <Link className="sn-act strong" to={`/sanctuary/host/edit/${(drafts.find(canPublish) || drafts[0]).id}`} state={{ scope: 'following' }}>Add a cover photo</Link>
               )}
@@ -686,6 +693,7 @@ function Dashboard({ host }) {
           <button type="button" className="sn-act" onClick={() => setNotice(null)}>Dismiss</button>
         </p>
       )}
+      <AgreementNote />
       {setup && <GetStarted gaps={gaps} hasEvents={rows.length > 0} />}
 
       <div className="sn-dash-bar">
@@ -992,9 +1000,13 @@ function Editor({ userId, hostName, place = '' }) {
   const location = useLocation();
   const navigate = useNavigate();
   const duplicateOf = location.state?.duplicateOf;
+  // "Publish again" on a held or cancelled event: a new copy, dated forward (againForm)
+  const againOf = location.state?.againOf;
+  const [againSrc, setAgainSrc] = useState(null); // { title, status, startsAt } of the copy as first set
+  const { agreeFirst } = useAgreementGate();
   // a new event starts at the Sanctuary; the organiser's own space is ready under "Somewhere else"
   const ownPlace = place && !looksLikeSanctuary(place) ? place : '';
-  const [form, setForm] = useState(gid || duplicateOf ? null : { ...emptyOfferingForm(), location: ownPlace, ...NO_REPEAT });
+  const [form, setForm] = useState(gid || duplicateOf || againOf ? null : { ...emptyOfferingForm(), location: ownPlace, ...NO_REPEAT });
   // Editing one date of a weekly series: just it, or it and every later date.
   const [scope, setScope] = useState(location.state?.scope === 'following' ? 'following' : 'one');
   const [original, setOriginal] = useState(null);
@@ -1020,12 +1032,18 @@ function Editor({ userId, hostName, place = '' }) {
   }, []);
 
   useEffect(() => {
-    const src = gid || duplicateOf;
+    const src = gid || duplicateOf || againOf;
     if (!src) return;
     if (!isUuid(src)) { navigate('/sanctuary/host', { replace: true }); return; }
     getMyGathering(src).then(async (row) => {
       if (!row) { navigate('/sanctuary/host', { replace: true }); return; }
       // every form carries the repeat fields, so nothing that reads them (goToError) meets undefined
+      if (!gid && againOf) {
+        const copy = againForm(row);
+        setAgainSrc({ title: row.title, status: row.status, startsAt: istToIso(copy.startDate, copy.startTime) });
+        setForm({ ...copy, ...NO_REPEAT });
+        return;
+      }
       if (!gid) { setForm({ ...duplicateForm(row), ...NO_REPEAT }); return; }
       // A weekly class: its days and last date from this date on, in the same first
       // form (so opening it never reads as unsaved changes). If they don't load,
@@ -1040,12 +1058,12 @@ function Editor({ userId, hostName, place = '' }) {
       }
       setOriginal(row); setForm({ ...offeringToForm(row), ...NO_REPEAT, ...later });
     }).catch((e) => setFailure(e.message));
-  }, [gid, duplicateOf, navigate]);
+  }, [gid, duplicateOf, againOf, navigate]);
 
   // Unsaved work survives a closed tab or a dropped connection: the form is kept
   // in this browser (localStorage, per organiser and event) until it's saved or
   // discarded. Nothing here is private — it's the event as typed.
-  const draftKey = `sn-event-draft:${userId}:${gid || (duplicateOf ? `dup-${duplicateOf}` : 'new')}`;
+  const draftKey = `sn-event-draft:${userId}:${gid || (duplicateOf ? `dup-${duplicateOf}` : againOf ? `again-${againOf}` : 'new')}`;
   const initial = useRef(null); // the form as it opened, as JSON
   const savedOk = useRef(false);
   const [restored, setRestored] = useState(false);
@@ -1330,6 +1348,16 @@ function Editor({ userId, hostName, place = '' }) {
     if (status === 'in_review' && row0.starts_at && !canPublish(row0)) errs.start = 'That time has already passed.';
     setFailure(null);
     if (Object.keys(errs).length) { setErrors(errs); goToError(errs); return; }
+    // a price: sent for review, or put on one already in review or live that had none
+    const pricing = Number(row0.price_inr) > 0 && (status === 'in_review'
+      || ((isPublished || original?.status === 'in_review') && !(Number(original?.price_inr) > 0)));
+    if (pricing) {
+      try { await agreeFirst([row0]); } catch (err) {
+        setFailure(err.message);
+        requestAnimationFrame(() => document.getElementById('sn-e-failure')?.scrollIntoView({ block: 'center' }));
+        return;
+      }
+    }
     setBusy(true);
     // New days for a weekly class: what to add and take off, worked out from the
     // dates as they are now — a retry after a half-finished save mustn't add twice.
@@ -1398,7 +1426,7 @@ function Editor({ userId, hostName, place = '' }) {
 
   const errorCount = Object.keys(errors).length;
   const missing = [!value.title && 'a title', !value.starts_at && 'a date', !value.image_path && 'a cover photo'].filter(Boolean);
-  const heading = following ? LATER.h : gid ? 'Edit event' : duplicateOf ? 'Duplicate event' : 'New event';
+  const heading = following ? LATER.h : gid ? 'Edit event' : againOf ? 'Publish again' : duplicateOf ? 'Duplicate event' : 'New event';
   const inReview = original?.status === 'in_review';
   const sideNote = following
     ? LATER.side
@@ -1421,6 +1449,13 @@ function Editor({ userId, hostName, place = '' }) {
         <Link className="sn-back" to="/sanctuary/host">← Your events</Link>
         <h1 className="display sn-dash-h">{heading}</h1>
         {duplicateOf && <p className="sn-hint">Same details, one week later. Change anything before you save.</p>}
+        {againOf && againSrc && (
+          <p className="sn-hint sn-again-hint">
+            A new copy of “{againSrc.title}”, set for {formatDay(againSrc.startsAt)}, {formatClock(againSrc.startsAt)}.
+            Change anything you need, then send it for review. The Conscious team approves it before it’s on the calendar.
+            {againSrc.status === 'cancelled' ? ' The cancelled one stays as it was, and its guests aren’t moved across.' : ''}
+          </p>
+        )}
         {restored && (
           <p className="sn-notice" role="status">
             Your unsaved changes from last time are back.
@@ -1972,6 +2007,7 @@ const HostPage = () => {
   } else if (host.status !== 'approved') body = <StatusPanel host={host} />;
   else {
     body = (
+      <AgreementGate host={host} onAgreed={(row) => { setHost(row); refreshHost?.(); }}>
       <Routes>
         <Route index element={<Dashboard host={host} />} />
         <Route path="new" element={<Editor userId={user.id} hostName={host.display_name} place={placeLine(host)} />} />
@@ -1980,6 +2016,7 @@ const HostPage = () => {
         <Route path="profile" element={<OrganiserPageEditor host={host} onSaved={(row) => { setHost(row); refreshHost?.(); }} />} />
         <Route path="*" element={<Dashboard host={host} />} />
       </Routes>
+      </AgreementGate>
     );
   }
 

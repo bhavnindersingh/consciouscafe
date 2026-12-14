@@ -443,6 +443,20 @@ export function duplicateForm(o, days = 7) {
 }
 
 /**
+ * A held or cancelled event published again, as a new copy (HostPage "Publish
+ * again"): its details, on its own date while that's still more than a day
+ * away (a cancelled one still to come), else on the same weekday and time, the
+ * first week that's more than a day from now (time for the Conscious team to
+ * look at it).
+ */
+export function againForm(o, now = Date.now()) {
+  const start = new Date(o.starts_at).getTime();
+  const lead = now + DAY_MS;
+  const weeks = start > lead ? 0 : Math.floor((lead - start) / (7 * DAY_MS)) + 1;
+  return duplicateForm(o, weeks * 7);
+}
+
+/**
  * Form → { errors, value } where value is the row to save (DB column names).
  * `needCover`: it's being sent for review, or it's already in review or live —
  * then no photo is an error (`photos`); a draft can be saved without one.

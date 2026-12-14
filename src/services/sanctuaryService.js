@@ -114,6 +114,16 @@ const missingColumn = (e) => /PGRST204|42703/.test(`${e?.code || ''}`) || /colum
  * migration is applied the request is sent without it (it still reaches us,
  * with their name, email, phone and link) — never written into bio instead.
  */
+/**
+ * The signed-in organiser agrees to this version of the Facilitator Agreement
+ * (they had an older one, or none). Only this function can change that record
+ * for them; the database stamps the time (sanctuary_accept_agreement, POS
+ * migration 20261214100000). → { agreement_version, agreement_accepted_at }
+ */
+export async function acceptAgreement(version) {
+  return unwrap(await supabase.rpc('sanctuary_accept_agreement', { p_version: version }));
+}
+
 export async function requestToHost(userId, { displayName, phone, link, intro, agreementVersion }) {
   const row = {
     user_id: userId,

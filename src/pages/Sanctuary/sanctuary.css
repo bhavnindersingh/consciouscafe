@@ -1358,3 +1358,5 @@ button.sn-cal-day { cursor: pointer;  }
 .sn-pay-total { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 4px 0 12px; }
 .sn-pay-total strong { font-size: 1.25rem; }
 .sn-pay-breakdown { flex-basis: 100%; font-size: 0.875rem; color: var(--ink-mute); }
+/* The updated facilitator agreement, on an organiser's dashboard (agreementGate.js), styled as .sn-nudge with the forest edge of a notice */
+.sn-agree-note { border-left: 2px solid var(--forest); }

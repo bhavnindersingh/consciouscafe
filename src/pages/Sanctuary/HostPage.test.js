@@ -5,10 +5,11 @@ import { HelmetProvider } from 'react-helmet-async';
 import HostPage, { validateIntro } from './HostPage';
 import {
   getMyHost, requestToHost, listMyGatherings, listRsvps, getMyGathering, saveGathering, listRoomBusy,
-  listSeries, createSeries, updateSeries, setGatheringStatus, deleteDraft, uploadImage,
+  listSeries, createSeries, updateSeries, setGatheringStatus, deleteDraft, uploadImage, acceptAgreement,
 } from '../../services/sanctuaryService';
+import { AGREE_FIRST } from './agreementGate';
 import { useAuth } from '../../context/AuthContext';
-import { formatWhen, formatDay, istToIso, istToday, addDays, isoToIstParts, seriesMaxUntil } from '../../utils/sanctuary';
+import { formatWhen, formatDay, formatClock, istToIso, istToday, addDays, isoToIstParts, seriesMaxUntil, againForm } from '../../utils/sanctuary';
 import { FACILITATOR_AGREEMENT } from '../../data/facilitatorAgreement';
 
 jest.mock('../../services/sanctuaryService', () => ({
@@ -34,6 +35,7 @@ jest.mock('../../services/sanctuaryService', () => ({
   removeVideo: jest.fn(),
   listRoomBusy: jest.fn(),
   listSeries: jest.fn(),
+  acceptAgreement: jest.fn(),
 }));
 jest.mock('../../context/AuthContext', () => ({ useAuth: jest.fn() }));
 // paying online off, as before (and no database call from a test)
@@ -290,7 +292,7 @@ const event = (over = {}) => ({
   // every event sent for review or live has a cover photo (hasCover); a test that needs none says so
   price_inr: null, capacity: null, image_path: `${UID}/cover.jpg`, video_url: null, video_path: null, series_id: null, ...over,
 });
-const built = () => row({ avatar_path: `${UID}/a.jpg`, bio: 'Potter.', cover_path: `${UID}/c.jpg` });
+const built = (over = {}) => row({ avatar_path: `${UID}/a.jpg`, bio: 'Potter.', cover_path: `${UID}/c.jpg`, ...over });
 const selectedTab = () => text('[role="tab"][aria-selected="true"]');
 
 test('two tabs: everything not over is in Upcoming, so nothing hides behind a tab', async () => {
@@ -1018,5 +1020,137 @@ describe('the editor’s photos', () => {
     await save();
     expect(text('.sn-notice')).toContain('Only the first photo was saved');
     saveGathering.mockReset();
+  });
+});
+
+// ── Publish again: a held or cancelled event, as a new copy for review ───────
+
+describe('publish again', () => {
+  const held = () => event({ id: id(61), title: 'Full moon kirtan', starts_at: at(-30), ends_at: at(-30, 2) });
+  const off = () => event({ id: id(62), title: 'Sound bath', status: 'cancelled' });
+  const acts = (t) => [...rowOf(t).querySelectorAll('a, button')].map((a) => a.textContent);
+
+  test('a held event and a cancelled one lead with Publish again, and Duplicate goes', async () => {
+    getMyHost.mockResolvedValue(built());
+    listMyGatherings.mockResolvedValue([held(), off(), event({ id: id(63), title: 'Breath circle' })]);
+    await open();
+    expect(acts('Sound bath')).toContain('Publish again');
+    expect(acts('Sound bath')).not.toContain('Duplicate');
+    expect(acts('Breath circle')).not.toContain('Publish again'); // a live one is duplicated as before
+    expect(acts('Breath circle')).toContain('Duplicate');
+    await tab('Past');
+    const again = [...rowOf('Full moon kirtan').querySelectorAll('a')].find((a) => a.textContent === 'Publish again');
+    expect(again.className).toContain('strong');
+    expect(again.getAttribute('href')).toBe('/sanctuary/host/new');
+  });
+
+  test('it opens as a new copy, dated forward, and goes for review as a new event', async () => {
+    getMyHost.mockResolvedValue(built({ agreement_version: FACILITATOR_AGREEMENT.version }));
+    const old = held();
+    getMyGathering.mockResolvedValue(old);
+    saveGathering.mockResolvedValue({ ...old, id: id(99), status: 'in_review' });
+    await open('/sanctuary/host/new', { againOf: old.id });
+    expect(getMyGathering).toHaveBeenCalledWith(old.id);
+    expect(text('h1')).toBe('Publish again');
+    const copy = againForm(old);
+    const when = istToIso(copy.startDate, copy.startTime);
+    expect(new Date(when).getTime()).toBeGreaterThan(Date.now() + DAY);
+    expect(isoToIstParts(when).time).toBe(isoToIstParts(old.starts_at).time);
+    expect(text('.sn-again-hint')).toBe(`A new copy of “Full moon kirtan”, set for ${formatDay(when)}, ${formatClock(when)}. Change anything you need, then send it for review. The Conscious team approves it before it’s on the calendar.`);
+    expect($('#sn-e-date').value).toBe(copy.startDate);
+    await act(async () => { byText('button', 'Send for review').click(); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+    expect(saveGathering).toHaveBeenCalledTimes(1);
+    const [, saved, savedId] = saveGathering.mock.calls[0];
+    expect(savedId).toBeNull(); // a new row: the held one stays as it was
+    expect(saved).toMatchObject({ title: 'Full moon kirtan', status: 'in_review', starts_at: when });
+  });
+
+  test('a cancelled one still to come keeps its date, and says its guests stay with the old one', async () => {
+    getMyHost.mockResolvedValue(built());
+    const o = off();
+    getMyGathering.mockResolvedValue(o);
+    await open('/sanctuary/host/new', { againOf: o.id });
+    expect($('#sn-e-date').value).toBe(isoToIstParts(o.starts_at).date);
+    expect(text('.sn-again-hint')).toMatch(/The cancelled one stays as it was, and its guests aren’t moved across\.$/);
+  });
+});
+
+// ── the updated facilitator agreement (2026-12-14) ───────────────────────────
+
+describe('the updated facilitator agreement', () => {
+  const paid = () => event({ id: id(71), title: 'Yin workshop', status: 'draft', price_inr: 800 });
+  const free = () => event({ id: id(72), title: 'Open circle', status: 'draft', starts_at: at(6), ends_at: at(6, 1) });
+  const send = (t) => [...rowOf(t).querySelectorAll('button')].find((b) => b.textContent === 'Send for review');
+
+  test('an organiser on an older version sees the note, reads it, and agrees', async () => {
+    getMyHost.mockResolvedValue(built({ agreement_version: '2026-12-12', agreement_accepted_at: '2026-12-12T05:00:00Z' }));
+    acceptAgreement.mockResolvedValue({ agreement_version: FACILITATOR_AGREEMENT.version, agreement_accepted_at: '2026-12-14T10:00:00Z' });
+    await open();
+    expect(text('.sn-agree-note')).toContain('We’ve updated the Facilitator Agreement. Guests now pay online for paid events, and we pay you within 7 days after each event, less our 10% and Razorpay’s charge.');
+    await act(async () => { byText('button', 'Read and agree').click(); });
+    expect(text('#sn-agree-lede')).toMatch(/^We’ve updated this agreement: guests now pay online/);
+    expect([...el.querySelectorAll('.sn-agree h4')].map((h) => h.textContent)).toContain('6. Payments and payouts');
+    expect(text('.sn-agree-sign')).toBe('Agreeing is your signature, as Asha Rao.');
+    await act(async () => { byText('button', 'Agree').click(); });
+    expect(acceptAgreement).toHaveBeenCalledWith(FACILITATOR_AGREEMENT.version);
+    expect($('.sn-agree')).toBeNull();
+    expect($('.sn-agree-note')).toBeNull();
+    expect(auth.refreshHost).toHaveBeenCalled();
+  });
+
+  test('a paid event can’t go for review until they agree; a free one can', async () => {
+    getMyHost.mockResolvedValue(built());
+    listMyGatherings.mockResolvedValue([paid(), free()]);
+    setGatheringStatus.mockResolvedValue({});
+    await open();
+    await act(async () => { send('Yin workshop').click(); });
+    expect($('.sn-agree')).not.toBeNull();
+    await act(async () => { byText('button', 'Go back').click(); });
+    expect($('.sn-agree')).toBeNull();
+    expect(setGatheringStatus).not.toHaveBeenCalled();
+    expect(text('.sn-failure')).toBe(AGREE_FIRST);
+    await act(async () => { send('Open circle').click(); });
+    expect($('.sn-agree')).toBeNull();
+    expect(setGatheringStatus).toHaveBeenCalledWith(id(72), 'in_review');
+  });
+
+  test('agreeing on the way sends it; a failed save keeps the dialog and says so', async () => {
+    getMyHost.mockResolvedValue(built());
+    listMyGatherings.mockResolvedValue([paid()]);
+    setGatheringStatus.mockResolvedValue({});
+    acceptAgreement.mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce({ agreement_version: FACILITATOR_AGREEMENT.version, agreement_accepted_at: '2026-12-14T10:00:00Z' });
+    await open();
+    await act(async () => { send('Yin workshop').click(); });
+    await act(async () => { byText('button', 'Agree').click(); });
+    expect(text('.sn-agree .sn-failure')).toBe('That didn’t save. Check your connection and try again.');
+    expect(setGatheringStatus).not.toHaveBeenCalled();
+    await act(async () => { byText('button', 'Agree').click(); });
+    expect($('.sn-agree')).toBeNull();
+    expect(setGatheringStatus).toHaveBeenCalledWith(id(71), 'in_review');
+  });
+
+  test('one already on this version sees no note and is never asked', async () => {
+    getMyHost.mockResolvedValue(built({ agreement_version: FACILITATOR_AGREEMENT.version, agreement_accepted_at: '2026-12-14T10:00:00Z' }));
+    listMyGatherings.mockResolvedValue([paid()]);
+    setGatheringStatus.mockResolvedValue({});
+    await open();
+    expect($('.sn-agree-note')).toBeNull();
+    await act(async () => { send('Yin workshop').click(); });
+    expect($('.sn-agree')).toBeNull();
+    expect(setGatheringStatus).toHaveBeenCalledWith(id(71), 'in_review');
+  });
+
+  test('from the editor: sending a paid event asks first', async () => {
+    getMyHost.mockResolvedValue(built());
+    const d = paid();
+    getMyGathering.mockResolvedValue(d);
+    await open(`/sanctuary/host/edit/${d.id}`);
+    await act(async () => { byText('button', 'Send for review').click(); });
+    expect($('.sn-agree')).not.toBeNull();
+    await act(async () => { byText('button', 'Go back').click(); });
+    expect(saveGathering).not.toHaveBeenCalled();
+    expect(text('#sn-e-failure')).toBe(AGREE_FIRST);
   });
 });

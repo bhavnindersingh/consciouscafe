@@ -161,6 +161,42 @@ const sections = [
     ),
   },
   {
+    id: 'sanctuary-events',
+    title: 'Sanctuary classes and events: payment, cancellation and refunds',
+    body: (
+      <>
+        <p>
+          Classes, workshops and events at Conscious Sanctuary are run by independent organisers.
+          When one has a price, you pay for your place online through Razorpay when you reserve,
+          and we take the payment on the organiser’s behalf. Free events are reserved without payment.
+        </p>
+        <ul>
+          <li>Prices are per person. 5% tax is added at checkout, and you see the total before you pay.</li>
+          <li>
+            Your places are held for 10 minutes while you pay. If the payment does not go through,
+            nothing is charged and the places are released.
+          </li>
+          <li>
+            To cancel your place before the event begins, call or WhatsApp us on{' '}
+            <a href="tel:+918754561269">+91 87545 61269</a> or write to{' '}
+            <a href="mailto:hello@consciouscafe.in">hello@consciouscafe.in</a>. We refund the full
+            amount you paid, tax included.
+          </li>
+          <li>If the organiser or we cancel the event, or it is taken off the calendar, we refund the full amount automatically.</li>
+          <li>
+            If your payment reaches us after the last place has been taken, or you already had a
+            place, we refund the full amount automatically.
+          </li>
+          <li>
+            Refunds go back through Razorpay to the account or card you paid from. How long they
+            take depends on your bank, usually a few working days.
+          </li>
+          <li>Each organiser is responsible for the class or event they run.</li>
+        </ul>
+      </>
+    ),
+  },
+  {
     id: 'house',
     title: 'In our space',
     body: (
@@ -247,7 +283,7 @@ const TermsOfService = () => {
       <LegalDoc
         eyebrow="Conscious Café · Legal"
         title="Terms of Service"
-        updated="12 December 2026"
+        updated="14 December 2026"
         intro={
           <p>
             These terms cover how we serve you: in the café, online, and across our wellness

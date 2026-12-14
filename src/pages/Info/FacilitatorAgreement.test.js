@@ -39,3 +39,25 @@ test('every version is a date, with a matching human date — a new text needs b
   const human = new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
   expect(FACILITATOR_AGREEMENT.updated).toBe(human);
 });
+
+test('the 14 December version: the Space takes payment, and section 6 says how organisers are paid', () => {
+  expect(FACILITATOR_AGREEMENT.version).toBe('2026-12-14');
+  const ids = FACILITATOR_AGREEMENT.sections.map((s) => s.id);
+  expect(ids.indexOf('payments')).toBe(5);
+  expect(ids[ids.length - 1]).toBe('governing-law');
+  const words = FACILITATOR_AGREEMENT.sections.flatMap((s) => [s.title, ...s.paragraphs]).join(' ');
+  expect(words).toContain('the Space keeps 10% of the price (before tax) as its fee, and Razorpay’s charge for that payment is also deducted');
+  expect(words).toContain('within 7 days after the Activity');
+  expect(words).not.toContain('provides the venue only');
+  expect(words).not.toMatch(/[—–]/);
+});
+
+test('needsAgreement: an older version, or none, is asked again', () => {
+  // eslint-disable-next-line global-require
+  const { needsAgreement } = require('../../data/facilitatorAgreement');
+  expect(needsAgreement({ agreement_version: null })).toBe(true);
+  expect(needsAgreement({})).toBe(true);
+  expect(needsAgreement({ agreement_version: '2026-12-12' })).toBe(true);
+  expect(needsAgreement({ agreement_version: '2026-12-14' })).toBe(false);
+  expect(needsAgreement({ agreement_version: '2027-01-01' })).toBe(false);
+});
