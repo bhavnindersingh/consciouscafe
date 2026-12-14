@@ -7,10 +7,10 @@ import {
   setGatheringStatus, deleteDraft, listRsvps, setRsvpStatus, uploadImage, imageUrl,
   createSeries, updateSeries, setSeriesStatus, deleteSeriesDrafts, uploadVideo, removeVideo, listRoomBusy, listSeries,
 } from '../../services/sanctuaryService';
-import { OFFERING_KINDS, LIMITS, IMAGE_TYPES, VIDEO_TYPES, WEEKDAYS, PHOTO_PICK_MAX_BYTES } from '../../constants/sanctuary';
+import { OFFERING_KINDS, LIMITS, IMAGE_TYPES, VIDEO_TYPES, WEEKDAYS, PHOTO_PICK_MAX_BYTES, HOST_ERROR_COPY } from '../../constants/sanctuary';
 import {
   emptyOfferingForm, offeringToForm, duplicateForm, againForm, validateOffering, splitHostOfferings,
-  seatsTaken, formatWhen, canPublish, isPast, isUuid, formatDay, formatClock,
+  seatsTaken, guestsBooked, formatWhen, canPublish, isPast, hasStarted, isUuid, formatDay, formatClock, hostErrorMessage, movedParts,
   groupHostSeries, repeatLabel, weekdaysOf, weekdayOf, addDays, validateRepeat, seriesRows,
   seriesSummary, durationMinutes, durationLabel, istToIso, parseVideoLink, elsewhere,
   withWhere, looksLikeSanctuary, roomWindow, roomClashes, busyLabel, roomTakenMessage, isoToIstParts, inHouse,
@@ -313,9 +313,20 @@ function stateLine(o, s) {
   return null;
 }
 
+/** A priced event: someone may have paid online, so a cancelled place is refunded. */
+const priced = (o) => Number(o?.price_inr) > 0;
+
+/**
+ * What cancelling tells the organiser happens to the `t` places booked: every
+ * guest is emailed it's off (the database mails them), and on a priced event
+ * anyone who paid online is refunded in full, automatically.
+ */
+const offFor = (t, paid) => `${t} ${t === 1 ? 'person has' : 'people have'} a place. ${t === 1 ? 'They’re' : 'Each of them is'} emailed that it’s off${paid ? `, and ${t === 1 ? 'if they paid, it’s' : 'anyone who paid is'} refunded in full` : ''}.`;
+
 /**
  * One event's actions — the same on its row (Past, a weekly class's dates) and
  * on its card (Upcoming): the first always show, the rest fold into More.
+ * Nothing is cancelled once it has started (the database refuses: `started`).
  */
 function eventActs({ o, s, t, nested, copied, onCopy, act, agreeFirst }) {
   const past = isPast(o);
@@ -344,9 +355,9 @@ function eventActs({ o, s, t, nested, copied, onCopy, act, agreeFirst }) {
       o.status === 'published' && !past && (
         <button key="c" className="sn-act" onClick={() => onCopy(o.id)}>{copied === o.id ? 'Copied' : 'Copy link'}</button>
       ),
-      o.status === 'published' && !past && (
+      o.status === 'published' && !hasStarted(o) && (
         <ConfirmButton key="x" title={`Cancel “${o.title}”?`} confirmLabel="Cancel event" keepLabel="Keep it on"
-          body={t ? `${t} ${t === 1 ? 'person has' : 'people have'} a place. Everyone who gave an email hears it’s off. This can’t be undone.` : 'It comes off the calendar. This can’t be undone.'}
+          body={t ? `${offFor(t, priced(o))} This can’t be undone.` : 'It comes off the calendar. This can’t be undone.'}
           onConfirm={() => act(() => setGatheringStatus(o.id, 'cancelled'))}>Cancel</ConfirmButton>
       ),
       o.status === 'draft' && (
@@ -484,6 +495,9 @@ function SeriesCard({ rows, taken, copied, onCopy, act }) {
   const first = rows.find((o) => o.status !== 'cancelled') || rows[0];
   const booked = rows.reduce((n, o) => n + (taken[o.id] || 0), 0);
   const live = rows.filter((o) => o.status === 'published' && !isPast(o));
+  // "Cancel all": the live dates still to come (one under way, or held, stays as it is) and their places
+  const toCancel = rows.filter((o) => o.status === 'published' && !hasStarted(o));
+  const toCancelBooked = toCancel.reduce((n, o) => n + (taken[o.id] || 0), 0);
   const drafts = rows.filter((o) => o.status === 'draft');
   const note = rows.find((o) => o.review_note && hostEventState(o) === 'sent_back')?.review_note;
   const editFrom = (rows.find((o) => o.status !== 'cancelled' && canPublish(o)) || first).id;
@@ -517,9 +531,13 @@ function SeriesCard({ rows, taken, copied, onCopy, act }) {
                 <ConfirmButton key="dd" title={`Delete every draft date of “${first.title}”?`} confirmLabel="Delete drafts" body="Dates already on the calendar stay. The drafts are gone for good."
                   onConfirm={() => act(() => deleteSeriesDrafts(first.series_id))}>Delete drafts</ConfirmButton>
               ),
-              live.length > 0 && (
-                <ConfirmButton key="ca" title={`Cancel all ${live.length} dates of “${first.title}”?`} confirmLabel={`Cancel ${live.length} dates`} keepLabel="Keep them on"
-                  body={booked ? `${booked} ${booked === 1 ? 'place is' : 'places are'} booked across them; everyone who gave an email hears it’s off. This can’t be undone.` : 'They come off the calendar. This can’t be undone.'}
+              toCancel.length > 0 && (
+                <ConfirmButton key="ca" keepLabel={toCancel.length === 1 ? 'Keep it on' : 'Keep them on'}
+                  title={toCancel.length === 1 ? `Cancel 1 date of “${first.title}”?` : `Cancel all ${toCancel.length} dates of “${first.title}”?`}
+                  confirmLabel={`Cancel ${datesWord(toCancel.length)}`}
+                  body={toCancelBooked
+                    ? `${offFor(toCancelBooked, priced(first))} This can’t be undone.`
+                    : `${toCancel.length === 1 ? 'It comes' : 'They come'} off the calendar. This can’t be undone.`}
                   onConfirm={() => act(() => setSeriesStatus(first.series_id, 'published', 'cancelled'))}>Cancel all</ConfirmButton>
               ),
             ]}
@@ -637,7 +655,7 @@ function Dashboard({ host }) {
   }, [rows]);
   const act = async (fn, done) => {
     setFailure(null); setNotice(null);
-    try { await fn(); await load(); if (done) setNotice(done); } catch (e) { setFailure(e.message || 'That didn’t work. Please try again.'); }
+    try { await fn(); await load(); if (done) setNotice(done); } catch (e) { setFailure(hostErrorMessage(e) || 'That didn’t work. Please try again.'); }
   };
   const copyLink = async (id) => {
     const url = `${window.location.origin}/sanctuary/${id}`;
@@ -798,7 +816,7 @@ const daysWords = (dates, max = 4) => {
 const dayOfRow = (o) => isoToIstParts(o.starts_at).date;
 const datesWord = (n) => (n === 1 ? '1 date' : `${n} dates`);
 
-/** A date taken off a weekly class: a live one is cancelled (its guests hear); the rest go. */
+/** A date taken off a weekly class: a live one is cancelled (its guests are emailed, and refunded if they paid); the rest go. */
 async function takeOff(o) {
   if (o.status === 'published') { await setGatheringStatus(o.id, 'cancelled'); return; }
   // only a draft can be deleted: one waiting for review steps back to draft first
@@ -944,7 +962,7 @@ function Preview({ value, hostName, repeat, more, editing }) {
 /**
  * A weekly class's dates from here on, with what the new days or last date
  * change: dates added (new ones go to the Conscious team first, unless it's all drafts)
- * and dates taken off (anyone booked hears it's off).
+ * and dates taken off (anyone booked is emailed it's off, and refunded if they paid).
  */
 /**
  * A class's dates under their months ("December 2026 — Tue 2 · Thu 4 …"), so a
@@ -965,7 +983,7 @@ function SeriesDateList({ dates, added }) {
   );
 }
 
-function LaterDates({ check, plan, weekdays, addStatus, booked, current }) {
+function LaterDates({ check, plan, weekdays, addStatus, booked, paid, current }) {
   // as it is, until the days or the last date change
   if (!check) {
     return (
@@ -985,7 +1003,13 @@ function LaterDates({ check, plan, weekdays, addStatus, booked, current }) {
       <div className="sn-repeat-preview" aria-live="polite">
         <p><strong>{repeatLabel(weekdays)}</strong>, {seriesSummary(check.dates)}.</p>
         {plan.add.length > 0 && <p>Adds {daysWords(plan.add)}{addStatus === 'draft' ? '.' : '. New dates go to the Conscious team before they’re on the calendar.'}</p>}
-        {plan.drop.length > 0 && <p>Takes off {daysWords(plan.drop.map(dayOfRow))}{booked ? `, and the ${booked} booked on ${plan.drop.length === 1 ? 'it' : 'them'} will hear it’s off` : ''}.</p>}
+        {plan.drop.length > 0 && (
+          <p>
+            Takes off {daysWords(plan.drop.map(dayOfRow))}.
+            {booked ? ` ${booked === 1 ? 'The guest' : `The ${booked} booked`} on ${plan.drop.length === 1 ? 'it' : 'them'} ${booked === 1 ? 'is' : 'are'} emailed that it’s off${
+              paid ? (booked === 1 ? ', and refunded in full if they paid' : ', and anyone who paid is refunded in full') : ''}.` : ''}
+          </p>
+        )}
         {!plan.add.length && !plan.drop.length && <p>The dates stay as they are.</p>}
       </div>
       <SeriesDateList dates={check.dates} added={added} />
@@ -1012,6 +1036,9 @@ function Editor({ userId, hostName, place = '' }) {
   const [original, setOriginal] = useState(null);
   // a weekly class's dates and who's booked on them — for changing its later dates
   const [series, setSeries] = useState(null);
+  // who's booked on the event (or the class's dates), once known: { seats, people } by event id.
+  // Places lock the price; a new date, time or place is emailed to every guest.
+  const [booked, setBooked] = useState(null);
   const [errors, setErrors] = useState({});
   const [failure, setFailure] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -1049,13 +1076,19 @@ function Editor({ userId, hostName, place = '' }) {
       // form (so opening it never reads as unsaved changes). If they don't load,
       // "This and later dates" still changes the details, just not the dates.
       let later = {};
+      let rsvps = null;
       if (row.series_id) {
         try {
-          const [dates, rsvps] = await Promise.all([listSeries(row.series_id), listRsvps()]);
+          const [dates, all] = await Promise.all([listSeries(row.series_id), listRsvps()]);
           later = laterDays(dates, row);
-          setSeries({ rows: dates, taken: seatsTaken(rsvps), opened: later });
+          setSeries({ rows: dates, taken: seatsTaken(all), opened: later });
+          rsvps = all;
         } catch { /* details only */ }
+      } else if (row.status === 'published') {
+        // not known, nothing is locked or asked here: the database still holds the price, and still mails the guests
+        try { rsvps = await listRsvps(row.id); } catch { /* as if none */ }
       }
+      if (rsvps) setBooked({ seats: seatsTaken(rsvps), people: guestsBooked(rsvps) });
       setOriginal(row); setForm({ ...offeringToForm(row), ...NO_REPEAT, ...later });
     }).catch((e) => setFailure(e.message));
   }, [gid, duplicateOf, againOf, navigate]);
@@ -1127,7 +1160,7 @@ function Editor({ userId, hostName, place = '' }) {
   };
   /** Check one field when it's left (blur-first); typing clears it again (update). */
   const blurCheck = (k) => () => {
-    const errs = { ...validateOffering(form).errors, ...(form.repeat === 'weekly' && !gid ? validateRepeat(form).errors : {}), ...(laterCheck ? laterCheck.errors : {}) };
+    const errs = { ...validateOffering(atPrice).errors, ...(form.repeat === 'weekly' && !gid ? validateRepeat(form).errors : {}), ...(laterCheck ? laterCheck.errors : {}) };
     setErrors((e) => (e[k] === errs[k] ? e : { ...e, [k]: errs[k] }));
   };
 
@@ -1148,10 +1181,19 @@ function Editor({ userId, hostName, place = '' }) {
   const isPublished = original?.status === 'published';
   const inSeries = Boolean(gid && original?.series_id);
   const following = inSeries && scope === 'following';
+  // The dates a save changes: this one, or (this and later) every one from here not cancelled.
+  // Once any of them has a place, the price holds (the database refuses: price_locked) —
+  // and what's saved is the price as it was, whatever a restored draft or the other scope held.
+  const savedRows = !original ? [] : following && series
+    ? series.rows.filter((o) => o.status !== 'cancelled' && new Date(o.starts_at) >= new Date(original.starts_at))
+    : [original];
+  const priceLocked = Boolean(booked) && savedRows.some((o) => (booked.seats[o.id] || 0) > 0);
+  const lockedPrice = original ? offeringToForm(original).price : '';
+  const atPrice = priceLocked ? { ...form, price: lockedPrice } : form;
   const weekly = !gid && form.repeat === 'weekly';
   const repeatCheck = weekly ? validateRepeat(form) : null;
   const seriesOk = Boolean(repeatCheck && !repeatCheck.errors.repeat);
-  const { value } = validateOffering(form);
+  const { value } = validateOffering(atPrice);
   const showEndDate = multiDay || Boolean(form.endDate);
   const duration = durationLabel(value.starts_at, value.ends_at);
   const endsEarly = Boolean(value.starts_at && value.ends_at && !duration);
@@ -1183,6 +1225,26 @@ function Editor({ userId, hostName, place = '' }) {
     : { opt: `${openDay ? `${openDay} and` : 'This and'} later`, h: 'Edit this and later dates', save: 'Save this and later dates',
       done: 'This date and every later one are updated.', side: 'Saving updates this date and every later one; earlier dates stay as they are.' };
   const dropBooked = dropping.reduce((n, o) => n + (series.taken[o.id] || 0), 0);
+  // A new date, time or place for guests who've booked: every one of them is emailed it
+  // (the database does, with a new calendar file), so saving asks first. Dates being
+  // taken off aren't counted: their guests hear it's off instead.
+  const moved = movedParts(form, original);
+  const tellRows = savedRows.filter((o) => o.status === 'published' && !dropping.some((d) => d.id === o.id));
+  const toTell = moved.length && booked ? tellRows.reduce((n, o) => n + (booked.people[o.id] || 0), 0) : 0;
+  const paid = priced(original);
+  const what = listWords(moved);
+  const guestsWord = `${toTell} ${toTell === 1 ? 'guest' : 'guests'}`;
+  const tellBody = toTell === 1
+    ? `They’re emailed the new ${what}, with a new calendar file. If they can’t make it, they can cancel${paid ? ' for a full refund' : ''}.`
+    : `Everyone who booked is emailed the new ${what}, with a new calendar file. Anyone who can’t make it can cancel${paid ? ' for a full refund' : ''}.`;
+  // Saving asks first when it takes dates off a class (it can't be undone), or mails guests a change; one question for both.
+  const asks = following && dropping.length ? {
+    title: `Take ${datesWord(dropping.length)} off?`, confirmLabel: 'Take off and save', keepLabel: 'Keep them',
+    body: `${daysWords(dropping.map(dayOfRow))} ${dropping.length === 1 ? 'goes' : 'go'}.${dropBooked ? ` ${offFor(dropBooked, paid)}` : ''}${
+      toTell ? ` The ${guestsWord} on the dates that stay ${toTell === 1 ? 'is' : 'are'} emailed the new ${what}.` : ''} This can’t be undone.`,
+  } : toTell ? {
+    title: `Email ${guestsWord} the new details?`, confirmLabel: 'Save and email guests', keepLabel: 'Keep editing', body: tellBody,
+  } : null;
   const room = roomState.key === roomKey ? roomState : { rows: null, failed: false };
   const clashes = room.rows ? roomClashes(room.rows, wanted, mine) : { taken: [], held: [] };
 
@@ -1341,7 +1403,9 @@ function Editor({ userId, hostName, place = '' }) {
     }
     // a cover photo: to send it for review, and to keep one that's in review or live; never for a draft
     const needCover = status === 'in_review' || isPublished || original?.status === 'in_review';
-    const { errors: errs, value: row0 } = validateOffering(form, { needCover });
+    const { errors: errs, value: row0 } = validateOffering(atPrice, { needCover });
+    // locked: the price exactly as saved (a 0 the form would read as free stays 0, not null)
+    if (priceLocked) row0.price_inr = original.price_inr ?? null;
     const rep = weekly ? validateRepeat(form) : { errors: {}, dates: [] };
     Object.assign(errs, rep.errors);
     if (laterCheck) Object.assign(errs, laterCheck.errors);
@@ -1365,7 +1429,7 @@ function Editor({ userId, hostName, place = '' }) {
     let change = null;
     if (laterCheck) {
       try { change = changeOf(await listSeries(original.series_id)); } catch (err) {
-        setFailure(err.message || 'Could not save. Please try again.'); setBusy(false); return;
+        setFailure(hostErrorMessage(err) || 'Could not save. Please try again.'); setBusy(false); return;
       }
     }
     // One room: a time that's taken by a live event can't be approved, so say so now.
@@ -1417,7 +1481,7 @@ function Editor({ userId, hostName, place = '' }) {
       navigate('/sanctuary/host', { state: { notice: `${notice}${photoNote}` } });
     } catch (err) {
       // 23P01: two saves raced for the same time and the other one won
-      setFailure(err.code === '23P01' ? 'Someone has just taken that time at the Sanctuary. Pick another time.' : err.message || 'Could not save. Please try again.');
+      setFailure(err.code === '23P01' ? 'Someone has just taken that time at the Sanctuary. Pick another time.' : hostErrorMessage(err) || 'Could not save. Please try again.');
       setBusy(false);
       // on a phone the message sits under the form, behind the save bar
       requestAnimationFrame(() => document.getElementById('sn-e-failure')?.scrollIntoView({ block: 'center' }));
@@ -1492,8 +1556,8 @@ function Editor({ userId, hostName, place = '' }) {
 
       <form className={`sn-editor-grid${typing ? ' kb-open' : ''}`} noValidate onSubmit={(e) => {
         e.preventDefault();
-        // taking live dates off asks first, even from Enter in a field
-        if (following && dropping.length) { document.getElementById('sn-e-save')?.click(); return; }
+        // taking dates off, or a change that's emailed to guests, asks first, even from Enter in a field
+        if (asks) { document.getElementById('sn-e-save')?.click(); return; }
         save(isPublished || following || inReview ? undefined : 'draft');
       }}>
         <div className="sn-steps">
@@ -1631,7 +1695,7 @@ function Editor({ userId, hostName, place = '' }) {
                     onChange={set('untilDate')} onBlur={blurCheck('repeat')} />
                 </Field>
                 {showLater ? (
-                  <LaterDates check={laterCheck} plan={plan} weekdays={form.weekdays} addStatus={addStatus} booked={dropBooked}
+                  <LaterDates check={laterCheck} plan={plan} weekdays={form.weekdays} addStatus={addStatus} booked={dropBooked} paid={paid}
                     current={series.rows.filter((o) => o.status !== 'cancelled' && new Date(o.starts_at) >= new Date(original.starts_at)).map(dayOfRow)} />
                 ) : (
                 <>
@@ -1651,10 +1715,13 @@ function Editor({ userId, hostName, place = '' }) {
 
           <Step title="Price and places">
             <div className="sn-grid2">
-              <Field label="Price per person (optional)" error={errors.price} hint={payState?.enabled ? `Blank if it’s free. Guests pay online when they reserve${Number(payState.tax_rate) > 0 ? `, with ${Number(payState.tax_rate)}% tax added` : ''}.` : 'Blank if it’s free. Guests pay at the venue.'} htmlFor="sn-e-price">
+              <Field label={priceLocked ? 'Price per person' : 'Price per person (optional)'} error={errors.price} htmlFor="sn-e-price"
+                hint={priceLocked ? HOST_ERROR_COPY.price_locked
+                  : payState?.enabled ? `Blank if it’s free. Guests pay online when they reserve${Number(payState.tax_rate) > 0 ? `, with ${Number(payState.tax_rate)}% tax added` : ''}.` : 'Blank if it’s free. Guests pay at the venue.'}>
                 <span className="sn-money">
                   <span aria-hidden="true">₹</span>
-                  <input id="sn-e-price" type="number" min="0" step="1" inputMode="decimal" value={form.price} onChange={set('price')} onBlur={blurCheck('price')} />
+                  <input id="sn-e-price" type="number" min="0" step="1" inputMode="decimal" value={priceLocked ? lockedPrice : form.price}
+                    disabled={priceLocked} placeholder={priceLocked && !lockedPrice ? 'Free' : undefined} onChange={set('price')} onBlur={blurCheck('price')} />
                 </span>
               </Field>
               <Field label="Places (optional)" error={errors.capacity} hint="Blank for no limit." htmlFor="sn-e-cap">
@@ -1825,11 +1892,10 @@ function Editor({ userId, hostName, place = '' }) {
           {failure && <p className="sn-failure" id="sn-e-failure" role="alert">{failure}</p>}
           {/* On a phone this row is pinned to the bottom of the screen (sanctuary.css). */}
           <div className="sn-editor-acts">
-            {following && dropping.length ? (
+            {asks ? (
               <ConfirmButton id="sn-e-save" className="btn forest" disabled={busy}
-                title={`Take ${datesWord(dropping.length)} off?`} confirmLabel="Take off and save" keepLabel="Keep them"
-                body={`${daysWords(dropping.map(dayOfRow))} ${dropping.length === 1 ? 'goes' : 'go'}.${dropBooked ? ` ${dropBooked} ${dropBooked === 1 ? 'person has' : 'people have'} a place; everyone who gave an email hears it’s off.` : ''} This can’t be undone.`}
-                onConfirm={() => save()}>{busy ? 'Saving…' : LATER.save}</ConfirmButton>
+                title={asks.title} confirmLabel={asks.confirmLabel} keepLabel={asks.keepLabel} body={asks.body}
+                onConfirm={() => save()}>{busy ? 'Saving…' : following ? LATER.save : 'Save changes'}</ConfirmButton>
             ) : following ? (
               <button type="submit" className="btn forest" disabled={busy}>{busy ? 'Saving…' : LATER.save}</button>
             ) : isPublished || inReview ? (
@@ -1880,6 +1946,16 @@ function Guests() {
     || (digits.length >= 3 && r.phone.replace(/\D/g, '').includes(digits)));
   const shownGuests = found.slice(page * GUEST_PAGE, (page + 1) * GUEST_PAGE);
   const seats = confirmed.reduce((n, r) => n + r.seats, 0);
+  // once it has started, a place can't be cancelled here (the database refuses: started)
+  const started = hasStarted(g);
+  // Who paid isn't on these rows (payments are the café's to see): on a priced event, say "if they paid".
+  const offBody = (r) => {
+    const first = r.name.split(' ')[0];
+    const told = r.email
+      ? `${first} is emailed that their place is cancelled${priced(g) ? ', and if they paid, it’s refunded in full' : ''}.`
+      : `${first} gave no email, so let them know yourself.${priced(g) ? ' If they paid, it’s refunded in full.' : ''}`;
+    return `${told} ${r.seats} ${r.seats === 1 ? 'place frees' : 'places free'} up for someone else.`;
+  };
   const copyPhones = async () => {
     const text = confirmed.map((r) => `${r.name}\t${r.phone}`).join('\n');
     try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { window.prompt('Copy', text); }
@@ -1922,11 +1998,15 @@ function Guests() {
                   <td data-label="Places">{r.seats}<span className="sn-narrow"> {r.seats === 1 ? 'place' : 'places'}</span></td>
                   <td data-label="Reserved"><span className="sn-narrow">Reserved </span>{formatDay(r.created_at)}, {formatClock(r.created_at)}</td>
                   <td>
-                    {r.status === 'confirmed'
-                      ? <ConfirmButton title={`Cancel ${r.name}’s booking?`} confirmLabel="Cancel booking" keepLabel="Keep it"
-                          body={`${r.seats} ${r.seats === 1 ? 'place' : 'places'} free up for someone else.${r.email ? ` ${r.name.split(' ')[0]} gets an email.` : ''}`}
-                          onConfirm={async () => { try { await setRsvpStatus(r.id, 'cancelled'); await load(); } catch (e) { setFailure(e.message); } }}>Cancel</ConfirmButton>
-                      : <span className="sn-status st-cancelled">Cancelled</span>}
+                    {r.status !== 'confirmed'
+                      ? <span className="sn-status st-cancelled">Cancelled</span>
+                      : !started && (
+                        <ConfirmButton title={`Cancel ${r.name}’s booking?`} confirmLabel="Cancel booking" keepLabel="Keep it" body={offBody(r)}
+                          onConfirm={async () => {
+                            setFailure(null);
+                            try { await setRsvpStatus(r.id, 'cancelled'); await load(); } catch (e) { setFailure(hostErrorMessage(e) || 'That didn’t work. Please try again.'); }
+                          }}>Cancel</ConfirmButton>
+                      )}
                   </td>
                 </tr>
               ))}

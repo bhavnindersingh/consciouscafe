@@ -2,7 +2,7 @@ import {
   istToIso, isoToIstParts, formatDay, formatClock, formatWhen, formatTimes, formatLongDay, formatWhenLong, whenParts, dateBlock, monthLabel, groupByMonth,
   kindLabel, filterByKind, priceLabel, seatsLabel, isFull, rsvpState, normalisePhone,
   validateRsvp, validateOffering, emptyOfferingForm, offeringToForm, duplicateForm,
-  splitHostOfferings, seatsTaken, rsvpErrorMessage, googleCalendarUrl, isUuid, canPublish,
+  splitHostOfferings, seatsTaken, guestsBooked, rsvpErrorMessage, hostErrorMessage, movedParts, RSVP_EMAIL_NEEDED, googleCalendarUrl, isUuid, canPublish,
   cleanEmail, cleanCode, authErrorKind,
   weekdayOf, addDays, addMonths, seriesMaxUntil, datesByMonth, seriesDates, repeatLabel, weekdaysOf, validateRepeat, seriesRows, seriesSummary,
   durationMinutes, durationLabel, parseVideoLink, safeHttpsLink, elsewhere, mapsUrl, collapseSeries, groupHostSeries, istToday, shiftMonth, monthTitle, monthGrid, byDay,
@@ -12,7 +12,7 @@ import {
   coverScale, clampPan, cropRect, framedSize, reviewSoon,
   searchText, eventMatches, organisersFromListings, organisersMatching,
 } from './sanctuary';
-import { OFFERING_KINDS, RSVP_ERROR_COPY, HOST_AUTH_COPY, LIMITS } from '../constants/sanctuary';
+import { OFFERING_KINDS, RSVP_ERROR_COPY, HOST_AUTH_COPY, HOST_ERROR_COPY, LIMITS } from '../constants/sanctuary';
 
 // 7:00 am IST on Tue 10 Nov 2026 = 01:30 UTC
 const SEVEN_IST = '2026-11-10T01:30:00.000Z';
@@ -163,9 +163,17 @@ describe('phone', () => {
 
 describe('validateRsvp', () => {
   test('a good reservation', () => {
-    const { errors, value } = validateRsvp({ name: '  Meera ', phone: '9876543210', email: '', seats: '2' });
+    const { errors, value } = validateRsvp({ name: '  Meera ', phone: '9876543210', email: ' meera@example.com ', seats: '2' });
     expect(errors).toEqual({});
-    expect(value).toEqual({ name: 'Meera', phone: '+919876543210', email: null, seats: 2 });
+    expect(value).toEqual({ name: 'Meera', phone: '+919876543210', email: 'meera@example.com', seats: 2 });
+  });
+
+  test('every reservation needs an email, free or paid (the database refuses one without: email_required)', () => {
+    for (const email of ['', '   ', undefined, null]) {
+      expect(validateRsvp({ name: 'Meera', phone: '9876543210', email, seats: 1 }).errors).toEqual({ email: RSVP_EMAIL_NEEDED });
+    }
+    expect(RSVP_EMAIL_NEEDED).toBe('Your email, so we can send your confirmation and any changes.');
+    expect(validateRsvp({ name: 'Meera', phone: '9876543210', email: 'meera', seats: 1 }).errors.email).toBe('That email doesn’t look right.');
   });
 
   test('names each problem', () => {
@@ -497,9 +505,10 @@ describe('an organiser looking at their own profile', () => {
 
 describe('misc', () => {
   test('every database refusal has visitor copy', () => {
-    for (const key of ['invalid', 'not_found', 'closed', 'too_many', 'already_booked', 'full']) {
+    for (const key of ['invalid', 'not_found', 'closed', 'too_many', 'already_booked', 'full', 'email_required']) {
       expect(rsvpErrorMessage({ message: key })).toBe(RSVP_ERROR_COPY[key]);
     }
+    expect(rsvpErrorMessage({ message: 'email_required' })).toBe('Please add your email, so we can send your confirmation.');
     expect(rsvpErrorMessage(new Error('Failed to fetch'))).toMatch(/try again/);
     expect(rsvpErrorMessage(null)).toMatch(/try again/);
   });
@@ -957,5 +966,66 @@ describe('search and organisers', () => {
     // found through an event they run, though nothing of theirs says "kirtan"
     expect(organisersMatching(orgs, [{ host_id: 'h-bhuvi' }], 'kirtan').map((h) => h.id)).toEqual(['h-bhuvi']);
     expect(organisersMatching(orgs, [], 'nobody')).toEqual([]);
+  });
+});
+
+describe('what organisers are told when the database refuses a change', () => {
+  test('each refusal word reads as a plain sentence', () => {
+    expect(hostErrorMessage({ message: 'cancelled_final' })).toBe('This event was cancelled, so it can’t change. Use Publish again to run it again.');
+    expect(hostErrorMessage({ message: 'published_only_cancel' })).toBe('A live event can only be cancelled, not taken back.');
+    expect(hostErrorMessage({ message: 'started' })).toBe('It has already started, so it can’t be cancelled here. Message us on WhatsApp.');
+    expect(hostErrorMessage({ message: 'place_final' })).toBe('A cancelled place can’t be restored.');
+    expect(hostErrorMessage({ message: 'price_locked' })).toBe('Guests have booked at this price, so it can’t change. To change it, cancel and publish again.');
+  });
+
+  test('a word leading or inside a longer message is still found; plain English is not mistaken for one', () => {
+    expect(hostErrorMessage({ message: ' price_locked ' })).toBe(HOST_ERROR_COPY.price_locked);
+    expect(hostErrorMessage({ message: 'started: the event is under way' })).toBe(HOST_ERROR_COPY.started);
+    expect(hostErrorMessage({ message: 'refused (cancelled_final)' })).toBe(HOST_ERROR_COPY.cancelled_final);
+    expect(hostErrorMessage({ message: 'Upload started twice' })).toBe('Upload started twice');
+  });
+
+  test('any other message passes through; none gives nothing, so the caller’s own words show', () => {
+    expect(hostErrorMessage(new Error('The Sanctuary is taken then: Kirtan.'))).toBe('The Sanctuary is taken then: Kirtan.');
+    expect(hostErrorMessage(new Error(''))).toBe('');
+    expect(hostErrorMessage(null)).toBe('');
+  });
+
+  test('no long dashes in any of it', () => {
+    expect(Object.values(HOST_ERROR_COPY).join(' ') + Object.values(RSVP_ERROR_COPY).join(' ')).not.toMatch(/[—–]/);
+  });
+});
+
+describe('guests to tell, and what a change moves', () => {
+  test('guestsBooked counts confirmed bookings, one per guest however many places', () => {
+    expect(guestsBooked([
+      { offering_id: 'a', seats: 3, status: 'confirmed' },
+      { offering_id: 'a', seats: 1, status: 'confirmed' },
+      { offering_id: 'a', seats: 2, status: 'cancelled' },
+      { offering_id: 'b', seats: 1, status: 'confirmed' },
+    ])).toEqual({ a: 2, b: 1 });
+  });
+
+  const saved = {
+    kind: 'class', title: 'Hatha', starts_at: istToIso('2026-12-20', '07:00'), ends_at: istToIso('2026-12-20', '08:15'),
+    at_sanctuary: true, location: 'Conscious Sanctuary, Auroville Road', price_inr: 500, capacity: 10,
+  };
+  const form = (over = {}) => ({ ...offeringToForm(saved), ...over });
+
+  test('only the date, the times or the place count; a new title or price moves nothing', () => {
+    expect(movedParts(form({ title: 'Slow Hatha', price: '600', capacity: '12' }), saved)).toEqual([]);
+    expect(movedParts(form({ startDate: '2026-12-21' }), saved)).toEqual(['date']);
+    expect(movedParts(form({ startTime: '07:30' }), saved)).toEqual(['time']);
+    expect(movedParts(form({ endTime: '08:30' }), saved)).toEqual(['time']);
+    expect(movedParts(form({ endDate: '2026-12-21' }), saved)).toEqual(['date']);
+    expect(movedParts(form({ where: 'outside', location: 'The Clay House' }), saved)).toEqual(['place']);
+    expect(movedParts(form({ startDate: '2026-12-22', startTime: '18:00', endTime: '19:00' }), saved)).toEqual(['date', 'time']);
+  });
+
+  test('somewhere else: a new place counts, the same one typed again does not', () => {
+    const away = { ...saved, at_sanctuary: false, location: 'The Clay House' };
+    expect(movedParts({ ...offeringToForm(away), location: ' The Clay House ' }, away)).toEqual([]);
+    expect(movedParts({ ...offeringToForm(away), location: 'Garden Shala' }, away)).toEqual(['place']);
+    expect(movedParts(offeringToForm(away), null)).toEqual([]);
   });
 });

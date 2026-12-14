@@ -6,7 +6,7 @@
  * into an instant with an explicit +05:30, so a browser in another timezone
  * can't shift it. Never `new Date('YYYY-MM-DD')` — that is midnight UTC.
  */
-import { OFFERING_KINDS, LIMITS, DEFAULT_LOCATION, RSVP_ERROR_COPY, WEEKDAYS, EVENT_PHOTO } from '../constants/sanctuary';
+import { OFFERING_KINDS, LIMITS, DEFAULT_LOCATION, RSVP_ERROR_COPY, HOST_ERROR_COPY, WEEKDAYS, EVENT_PHOTO } from '../constants/sanctuary';
 
 const TZ = 'Asia/Kolkata';
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -213,6 +213,15 @@ export function normalisePhone(raw) {
 
 const blank = (v) => v === null || v === undefined || String(v).trim() === '';
 
+/** The missing-email error: every reservation, free or paid, carries one (the database refuses one without: email_required). */
+export const RSVP_EMAIL_NEEDED = 'Your email, so we can send your confirmation and any changes.';
+
+/**
+ * A reservation form → { errors, value }. Name, phone and email are all
+ * needed: the confirmation, any change to the date, time or place, and a
+ * reminder go to the email. (A signed-in visitor's account email counts: the
+ * form passes it in as `email`.)
+ */
 export function validateRsvp(form, maxSeats = LIMITS.seatsPerRsvp) {
   const errors = {};
   const name = String(form.name || '').trim();
@@ -221,7 +230,8 @@ export function validateRsvp(form, maxSeats = LIMITS.seatsPerRsvp) {
   if (!name) errors.name = 'Your name, please.';
   else if (name.length > LIMITS.nameMax) errors.name = 'A shorter name, please.';
   if (!normalisePhone(form.phone)) errors.phone = 'A phone number we can reach you on.';
-  if (email && (!email.includes('@') || email.length > LIMITS.emailMax)) errors.email = 'That email doesn’t look right.';
+  if (!email) errors.email = RSVP_EMAIL_NEEDED;
+  else if (!email.includes('@') || email.length > LIMITS.emailMax) errors.email = 'That email doesn’t look right.';
   const cap = Math.max(1, Math.min(LIMITS.seatsPerRsvp, maxSeats ?? LIMITS.seatsPerRsvp));
   if (!Number.isInteger(seats) || seats < 1 || seats > cap) errors.seats = `Between 1 and ${cap} places.`;
   return {
@@ -690,10 +700,53 @@ export function seatsTaken(rsvps) {
   return out;
 }
 
+/** { [offering_id]: confirmed bookings } — people to tell, one email each, however many places each holds. */
+export function guestsBooked(rsvps) {
+  const out = {};
+  for (const r of rsvps) {
+    if (r.status !== 'confirmed') continue;
+    out[r.offering_id] = (out[r.offering_id] || 0) + 1;
+  }
+  return out;
+}
+
 /** What a visitor reads when sanctuary_rsvp() refuses. */
 export function rsvpErrorMessage(error) {
   const key = error && String(error.message || '').trim();
   return RSVP_ERROR_COPY[key] || 'Something went wrong. Please try again, or message us on WhatsApp.';
+}
+
+/**
+ * What an organiser reads when one of their changes fails: the database's
+ * refusal words (HOST_ERROR_COPY) in plain sentences — the exact word, or the
+ * word leading a longer message ("price_locked: …"). Any other message (our
+ * own, like the Sanctuary being taken) passes through as it is; none at all
+ * gives '' so the caller's fallback reads.
+ */
+export function hostErrorMessage(error) {
+  const msg = String(error?.message || '').trim();
+  if (HOST_ERROR_COPY[msg]) return HOST_ERROR_COPY[msg];
+  // the word leading a longer message ("started: …"), or an underscore word anywhere in it
+  const lead = msg.match(/^([a-z_]+):/);
+  if (lead && HOST_ERROR_COPY[lead[1]]) return HOST_ERROR_COPY[lead[1]];
+  const word = Object.keys(HOST_ERROR_COPY).find((k) => k.includes('_') && new RegExp(`(^|[^a-z_])${k}([^a-z_]|$)`).test(msg));
+  return word ? HOST_ERROR_COPY[word] : msg;
+}
+
+/**
+ * What a saved event's date, time or place change would move, against the row
+ * as saved — the words the confirm uses: ['date'], ['time'], ['date', 'place']…
+ * Compared as the form's own fields (IST wall clock), so a saved instant written
+ * another way never reads as a change.
+ */
+export function movedParts(form, original) {
+  if (!form || !original) return [];
+  const was = offeringToForm(original);
+  const out = [];
+  if (form.startDate !== was.startDate || (form.endDate || '') !== (was.endDate || '')) out.push('date');
+  if (form.startTime !== was.startTime || form.endTime !== was.endTime) out.push('time');
+  if (form.where !== was.where || (form.where === 'outside' && String(form.location || '').trim() !== String(was.location || '').trim())) out.push('place');
+  return out;
 }
 
 const calStamp = (iso) => new Date(iso).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');

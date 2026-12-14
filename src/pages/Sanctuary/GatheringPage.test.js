@@ -166,7 +166,7 @@ test('nothing is asked until they choose to reserve; then the form, starting at 
   await open(base);
   expect($('form.sn-form')).toBeNull();
   expect(startBtn().className).toContain('forest');
-  expect(text('.sn-panel-start .sn-fine')).toBe('We’ll ask for your name and phone number. No account needed.');
+  expect(text('.sn-panel-start .sn-fine')).toBe('We’ll ask for your name, phone number and email. No account needed.');
   expect($('.sn-panel.is-open')).toBeNull();
 
   Element.prototype.scrollIntoView.mockClear();
@@ -197,28 +197,48 @@ test('reserving: errors on submit say what is missing, then the booking goes thr
 
   await submit();
   expect(reservePlaces).not.toHaveBeenCalled();
-  expect($$('.sn-err').map((e) => e.textContent)).toEqual(['Your name, please.', 'A phone number we can reach you on.']);
+  expect($$('.sn-err').map((e) => e.textContent)).toEqual([
+    'Your name, please.', 'A phone number we can reach you on.', 'Your email, so we can send your confirmation and any changes.',
+  ]);
 
   act(() => { type($('#sn-r-name'), 'Asha Rao'); });
-  expect($$('.sn-err')).toHaveLength(1); // typing clears that field's error
+  expect($$('.sn-err')).toHaveLength(2); // typing clears that field's error
 
-  act(() => { type($('#sn-r-phone'), '98765 43210'); type($('#sn-r-seats'), '2'); });
+  act(() => { type($('#sn-r-phone'), '98765 43210'); type($('#sn-r-email'), 'asha@example.com'); type($('#sn-r-seats'), '2'); });
   reservePlaces.mockResolvedValue({ seats_left: 11 });
   await submit();
 
-  expect(reservePlaces).toHaveBeenCalledWith({ offeringId: ID, name: 'Asha Rao', phone: '+919876543210', email: null, seats: 2 });
+  expect(reservePlaces).toHaveBeenCalledWith({ offeringId: ID, name: 'Asha Rao', phone: '+919876543210', email: 'asha@example.com', seats: 2 });
   expect(text('.sn-done-h')).toBe('You’re in, Asha.');
   expect(text('.sn-done')).toContain('2 places are held for you');
   expect($('.sn-done a.btn').getAttribute('href')).toContain('calendar.google.com');
   expect($('form.sn-form')).toBeNull();
   expect($$('.sn-pulli i.is-open')).toHaveLength(11); // what the RPC said is left
-  expect(text('.sn-done')).not.toContain('Your account'); // signed out: nothing to find it under
+  // a free place: no refund to speak of, just let the place go
+  expect($$('.sn-done .sn-fine').pop().textContent).toBe('Can’t make it after all? Message us on WhatsApp so someone else can have your place.');
+});
+
+test('a free event needs an email too: it is never optional, and nothing is sent without one', async () => {
+  await open({ ...base, price_inr: null });
+  await start();
+  expect(text('label[for="sn-r-email"] .sn-label')).toBe('Email');
+  expect(el.textContent).not.toContain('(optional)');
+  act(() => { type($('#sn-r-name'), 'Asha Rao'); type($('#sn-r-phone'), '9876543210'); });
+  await submit();
+  expect(reservePlaces).not.toHaveBeenCalled();
+  expect($$('.sn-err').map((e) => e.textContent)).toEqual(['Your email, so we can send your confirmation and any changes.']);
+  expect(document.activeElement).toBe($('#sn-r-email'));
+  // and if the database refuses one without it all the same, it says so plainly
+  act(() => { type($('#sn-r-email'), 'asha@example.com'); });
+  reservePlaces.mockRejectedValue(new Error('email_required'));
+  await submit();
+  expect(text('.sn-failure')).toBe('Please add your email, so we can send your confirmation.');
 });
 
 test('an email, signed out: it says what goes there, and afterwards how to find the booking again', async () => {
   await open(base);
   await start();
-  expect(text('label[for="sn-r-email"] .sn-hint')).toBe('We’ll send your confirmation and a reminder here. Sign in with this email any time to see the booking under Your account.');
+  expect(text('label[for="sn-r-email"] .sn-hint')).toBe('Your confirmation, any changes and a reminder go here. Sign in with this email any time to see the booking under Your account.');
   act(() => { type($('#sn-r-name'), 'Asha Rao'); type($('#sn-r-phone'), '9876543210'); type($('#sn-r-email'), 'asha@example.com'); });
   reservePlaces.mockResolvedValue({ seats_left: 12 });
   await submit();
@@ -229,7 +249,7 @@ test('an email, signed out: it says what goes there, and afterwards how to find 
 test('a refused booking shows the reason and keeps the form', async () => {
   await open(base);
   await start();
-  act(() => { type($('#sn-r-name'), 'Asha'); type($('#sn-r-phone'), '9876543210'); });
+  act(() => { type($('#sn-r-name'), 'Asha'); type($('#sn-r-phone'), '9876543210'); type($('#sn-r-email'), 'asha@example.com'); });
   reservePlaces.mockRejectedValue(new Error('already_booked'));
   await submit();
   expect(text('.sn-failure')).toBe('This phone number already has a place reserved for this one.');
@@ -246,6 +266,8 @@ test.each([
   expect(startBtn()).toBeUndefined();
   expect($('.sn-reserve-bar')).toBeNull();
   expect(text('.sn-closed .sn-done-h')).toBe(heading);
+  // a cancelled event doesn't say who called it off: the organiser, or the café
+  if (_ === 'cancelled') expect(text('.sn-closed p:nth-child(2)')).toBe('It has been called off. Have a look at what else is on.');
   expect(text('.sn-glance-state')).toBe(word);
   expect(text('.sn-closed .btn')).toBe(button);
   if (_ === 'full') expect($$('.sn-pulli i.is-open')).toHaveLength(0); // every dot taken

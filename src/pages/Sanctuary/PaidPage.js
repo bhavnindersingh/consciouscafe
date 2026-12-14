@@ -96,8 +96,7 @@ const PaidPage = () => {
 
           {(view === 'confirmed' || view === 'waiting') && (
             <p className="wl-cancel-line">
-              Can’t make it after all? Call or WhatsApp <a href={CAFE_WHATSAPP_URL} target="_blank" rel="noopener noreferrer">{CAFE_PHONE}</a>.
-              {' '}If your place is cancelled, we refund in full.
+              If you can’t make it, message us on <a href={CAFE_WHATSAPP_URL} target="_blank" rel="noopener noreferrer">WhatsApp</a> and we’ll cancel your place and refund you in full.
             </p>
           )}
         </div>

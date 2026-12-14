@@ -22,7 +22,8 @@ import './sanctuary.css';
 const WHATSAPP_URL = 'https://wa.me/918754561269';
 
 const CLOSED_COPY = {
-  cancelled: ['This event has been cancelled.', 'The organiser has called it off. Have a look at what else is on.'],
+  // the organiser or the café may have called it off: the page doesn't say who
+  cancelled: ['This event has been cancelled.', 'It has been called off. Have a look at what else is on.'],
   past: ['This one has passed.', 'Have a look at what’s coming up next.'],
   started: ['This one is under way.', 'Reservations closed when it began.'],
   full: ['Every place is taken.', 'Message us on WhatsApp to hear if a place opens up.'],
@@ -53,8 +54,12 @@ export const googleReturn = {
  * keyboard doesn't cover the Google button) or { to: 'field' } (back from
  * Google — the first field still empty, usually the phone).
  *
+ * Every booking needs an email (free or paid): the confirmation, any change to
+ * the date, time or place, and a reminder go there. A signed-in visitor's
+ * account email counts.
+ *
  * `pay` (the payment state) when the event is paid for online: then the email
- * is needed (confirmation and receipt), the total is shown, and submitting
+ * also carries the receipt, the total is shown, and submitting
  * holds the places and goes to Razorpay; the place is made once it's paid
  * (sanctuary-pay, then /sanctuary/paid).
  */
@@ -73,9 +78,10 @@ function RsvpForm({ gathering, onDone, ask, panel, pay }) {
   const head = useRef(null);
   // blur-first: a field is checked when it's left, and its error goes as soon as it's edited
   const { errors, blur, clear, all } = useFieldErrors((f) => {
-    const checked = validateRsvp(f, maxSeats);
-    // paying online: the email is where the confirmation and receipt go (a signed-in account's is used)
-    if (pay && !accountEmail && !checked.errors.email && !checked.value.email) {
+    // signed in, the account's email is the one (there's no field to fill)
+    const checked = validateRsvp(accountEmail ? { ...f, email: accountEmail } : f, maxSeats);
+    // paying online: the email is where the confirmation and receipt go
+    if (pay && checked.errors.email && !String(f.email || '').trim()) {
       checked.errors.email = 'Your email, so we can send your confirmation and receipt.';
     }
     return checked;
@@ -143,7 +149,7 @@ function RsvpForm({ gathering, onDone, ask, panel, pay }) {
         <input id="sn-r-phone" onBlur={blur('phone')} type="tel" inputMode="tel" autoComplete="tel" placeholder="+91" value={form.phone} onChange={set('phone')} />
       </Field>
       {authLoading ? null : accountEmail ? <SignedInAs email={accountEmail} /> : (
-        <Field label={pay ? 'Email' : 'Email (optional)'} error={errors.email} hint={pay ? 'Your confirmation, receipt and a reminder go here. Sign in with this email any time to see the booking under Your account.' : 'We’ll send your confirmation and a reminder here. Sign in with this email any time to see the booking under Your account.'} htmlFor="sn-r-email">
+        <Field label="Email" error={errors.email} hint={pay ? 'Your confirmation, receipt and a reminder go here. Sign in with this email any time to see the booking under Your account.' : 'Your confirmation, any changes and a reminder go here. Sign in with this email any time to see the booking under Your account.'} htmlFor="sn-r-email">
           <input id="sn-r-email" onBlur={blur('email')} type="email" autoComplete="email" value={form.email} onChange={set('email')} maxLength={LIMITS.emailMax} />
         </Field>
       )}
@@ -525,7 +531,11 @@ const GatheringPage = () => {
                       : <>. To see it under <Link to="/account">Your account</Link>, sign in with that email.</>}
                   </p>
                 )}
-                <p className="sn-fine">Can’t make it after all? Message us on <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer">WhatsApp</a> so someone else can have your place.</p>
+                {/* a place paid online is cancelled and refunded in full by the café. (Paying online
+                    usually ends on /sanctuary/paid, which says the same.) */}
+                {pay
+                  ? <p className="sn-fine">If you can’t make it, message us on <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer">WhatsApp</a> and we’ll cancel your place and refund you in full.</p>
+                  : <p className="sn-fine">Can’t make it after all? Message us on <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer">WhatsApp</a> so someone else can have your place.</p>}
               </div>
             ) : state === 'open' ? (
               ask ? (
@@ -545,7 +555,7 @@ const GatheringPage = () => {
                   <button type="button" className="btn forest sn-submit" onClick={reserve}>Reserve a place</button>
                   <p className="sn-fine">{pay
                     ? 'We’ll ask for your name, phone number and email, then you pay online. No account needed.'
-                    : 'We’ll ask for your name and phone number. No account needed.'}</p>
+                    : 'We’ll ask for your name, phone number and email. No account needed.'}</p>
                 </div>
               )
             ) : (

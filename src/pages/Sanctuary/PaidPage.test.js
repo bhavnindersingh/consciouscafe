@@ -43,6 +43,8 @@ test('paid: booked, with what was paid and the tax in it', async () => {
   expect(text('h1')).toBe('You’re booked, Asha');
   expect(facts()).toEqual(expect.arrayContaining(['EventMorning Hatha', 'Places2 places', 'Paid₹1,050 (includes ₹50 tax)', `Order${OID}`]));
   expect(links()).toEqual(expect.arrayContaining([`See the event→/sanctuary/${OFFERING}`]));
+  // can't make it: the café cancels the place and refunds it in full
+  expect(text('.wl-cancel-line')).toBe('If you can’t make it, message us on WhatsApp and we’ll cancel your place and refund you in full.');
 });
 
 test('pending is asked again until it settles', async () => {

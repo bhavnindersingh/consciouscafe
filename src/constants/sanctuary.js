@@ -91,6 +91,23 @@ export const RSVP_ERROR_COPY = {
   already_booked: 'This phone number already has a place reserved for this one.',
   full: 'Not enough places left. Try fewer, or message us to join the waitlist.',
   payment_required: 'This one is now paid online. Reload the page to reserve and pay.',
+  // every reservation carries an email (owner's decision, 2026-12-14): confirmation and any changes go there
+  email_required: 'Please add your email, so we can send your confirmation.',
+};
+
+/**
+ * What an organiser reads when the database refuses one of their changes
+ * (hostErrorMessage in utils/sanctuary.js). The words are the messages the
+ * POS migration's guards raise: a cancelled event is final, a live one can
+ * only be cancelled, nothing is cancelled once it has started, a cancelled
+ * place stays cancelled, and the price holds once anyone has a place.
+ */
+export const HOST_ERROR_COPY = {
+  cancelled_final: 'This event was cancelled, so it can’t change. Use Publish again to run it again.',
+  published_only_cancel: 'A live event can only be cancelled, not taken back.',
+  started: 'It has already started, so it can’t be cancelled here. Message us on WhatsApp.',
+  place_final: 'A cancelled place can’t be restored.',
+  price_locked: 'Guests have booked at this price, so it can’t change. To change it, cancel and publish again.',
 };
 
 // What a host reads when email sign-in refuses — keyed by authErrorKind().

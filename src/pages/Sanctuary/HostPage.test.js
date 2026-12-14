@@ -6,10 +6,11 @@ import HostPage, { validateIntro } from './HostPage';
 import {
   getMyHost, requestToHost, listMyGatherings, listRsvps, getMyGathering, saveGathering, listRoomBusy,
   listSeries, createSeries, updateSeries, setGatheringStatus, deleteDraft, uploadImage, acceptAgreement,
+  setRsvpStatus, setSeriesStatus,
 } from '../../services/sanctuaryService';
 import { AGREE_FIRST } from './agreementGate';
 import { useAuth } from '../../context/AuthContext';
-import { formatWhen, formatDay, formatClock, istToIso, istToday, addDays, isoToIstParts, seriesMaxUntil, againForm } from '../../utils/sanctuary';
+import { formatWhen, formatDay, formatClock, istToIso, istToday, addDays, isoToIstParts, seriesMaxUntil, againForm, offeringToForm } from '../../utils/sanctuary';
 import { FACILITATOR_AGREEMENT } from '../../data/facilitatorAgreement';
 
 jest.mock('../../services/sanctuaryService', () => ({
@@ -757,10 +758,11 @@ test('an earlier last date takes live dates off — only after saying who’s bo
   await editLater(rows, [{ offering_id: rows[2].id, seats: 3, status: 'confirmed' }]);
   await type(el.querySelector('#sn-e-until'), isoDay(rows[1]));
   expect(preview()).toContain('Takes off');
-  expect(preview()).toContain('3 booked on it will hear it’s off');
+  expect(preview()).toContain('Takes off');
+  expect(preview()).toContain('The 3 booked on it are emailed that it’s off.');
   await act(async () => { byText('button', 'Save every date to come').click(); });
   expect(setGatheringStatus).not.toHaveBeenCalled(); // asked first
-  expect(text('[role="alertdialog"]')).toContain('3 people have a place');
+  expect(text('[role="alertdialog"]')).toContain('3 people have a place. Each of them is emailed that it’s off.');
   expect(text('#sn-dialog-h')).toBe('Take 1 date off?');
   await act(async () => { byText('button', 'Take off and save').click(); });
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
@@ -1152,5 +1154,225 @@ describe('the updated facilitator agreement', () => {
     await act(async () => { byText('button', 'Go back').click(); });
     expect(saveGathering).not.toHaveBeenCalled();
     expect(text('#sn-e-failure')).toBe(AGREE_FIRST);
+  });
+});
+
+// ── once guests have booked: cancelling, the price, and a change of date, time or place ──
+
+describe('once guests have booked', () => {
+  const guest = (offering, rid, over = {}) => ({
+    id: rid, offering_id: offering, name: 'Meera Iyer', phone: '+919876543210', email: 'meera@example.com',
+    seats: 2, status: 'confirmed', created_at: at(-1), ...over,
+  });
+  const flush = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  const buttonsOf = (t) => [...rowOf(t).querySelectorAll('button, a')].map((b) => b.textContent);
+  const pressIn = (t, label) => act(async () => { [...rowOf(t).querySelectorAll('button')].find((b) => b.textContent === label).click(); });
+  beforeEach(() => { Element.prototype.scrollIntoView = jest.fn(); });
+
+  test('Cancel goes once an event has started; before that it says everyone is emailed, and anyone who paid refunded', async () => {
+    getMyHost.mockResolvedValue(built());
+    const paid = event({ id: id(70), title: 'Sound bath', price_inr: 800 });
+    const free = event({ id: id(71), title: 'Breath circle', starts_at: at(6), ends_at: at(6, 1) });
+    const now = event({ id: id(72), title: 'Kirtan', starts_at: at(0, -1), ends_at: at(0, 1) });
+    listMyGatherings.mockResolvedValue([paid, free, now]);
+    listRsvps.mockResolvedValue([guest(paid.id, 'r1'), guest(paid.id, 'r2', { seats: 1 }), guest(free.id, 'r3', { seats: 1 }), guest(now.id, 'r4')]);
+    await open();
+    expect(buttonsOf('Kirtan')).not.toContain('Cancel'); // under way: nothing to cancel here
+    expect(buttonsOf('Kirtan')).toContain('See guests (2)');
+    await pressIn('Sound bath', 'Cancel');
+    expect(text('#sn-dialog-b')).toBe('3 people have a place. Each of them is emailed that it’s off, and anyone who paid is refunded in full. This can’t be undone.');
+    await act(async () => { byText('button', 'Keep it on').click(); });
+    await pressIn('Breath circle', 'Cancel');
+    expect(text('#sn-dialog-b')).toBe('1 person has a place. They’re emailed that it’s off. This can’t be undone.');
+
+    // started in the meantime: the database refuses, in plain words
+    setGatheringStatus.mockRejectedValue(new Error('started'));
+    await act(async () => { byText('button', 'Cancel event').click(); });
+    expect(text('.sn-failure')).toBe('It has already started, so it can’t be cancelled here. Message us on WhatsApp.');
+  });
+
+  test('the other refusals read as sentences too, never as the database’s word', async () => {
+    getMyHost.mockResolvedValue(built());
+    listMyGatherings.mockResolvedValue([event({ id: id(73), title: 'Sound bath', status: 'in_review' })]);
+    await open();
+    setGatheringStatus.mockRejectedValue(new Error('published_only_cancel'));
+    await pressIn('Sound bath', 'Move back to drafts');
+    expect(text('.sn-failure')).toBe('A live event can only be cancelled, not taken back.');
+    setGatheringStatus.mockRejectedValue(new Error('cancelled_final'));
+    await pressIn('Sound bath', 'Move back to drafts');
+    expect(text('.sn-failure')).toBe('This event was cancelled, so it can’t change. Use Publish again to run it again.');
+  });
+
+  test('Cancel all counts only the dates still to come and their places, not one under way', async () => {
+    getMyHost.mockResolvedValue(built());
+    const S = 'c0ffee00-0000-4000-8000-0000000000bb';
+    const yin = (n, over) => event({ id: id(90 + n), series_id: S, title: 'Yin', price_inr: 500, ...over });
+    const rows = [
+      yin(0, { starts_at: at(0, -1), ends_at: at(0, 1) }), // under way
+      yin(1, { starts_at: at(7), ends_at: at(7, 1) }),
+      yin(2, { starts_at: at(14), ends_at: at(14, 1) }),
+    ];
+    listMyGatherings.mockResolvedValue(rows);
+    listRsvps.mockResolvedValue([guest(rows[0].id, 'r1', { seats: 4 }), guest(rows[1].id, 'r2'), guest(rows[2].id, 'r3', { seats: 1 })]);
+    await open();
+    await act(async () => { byText('button', 'Cancel all').click(); });
+    expect(text('#sn-dialog-h')).toBe('Cancel all 2 dates of “Yin”?');
+    expect(text('#sn-dialog-b')).toBe('3 people have a place. Each of them is emailed that it’s off, and anyone who paid is refunded in full. This can’t be undone.');
+    expect(byText('button', 'Cancel 2 dates')).toBeTruthy();
+    await act(async () => { byText('button', 'Cancel 2 dates').click(); });
+    expect(setSeriesStatus).toHaveBeenCalledWith(S, 'published', 'cancelled');
+    // its date under way has no Cancel of its own either
+    await act(async () => { byText('button', 'Show dates').click(); });
+    const dates = [...el.querySelectorAll('.sn-hcard-dates .sn-hrow')];
+    expect([...dates[0].querySelectorAll('button')].map((b) => b.textContent)).not.toContain('Cancel');
+    expect([...dates[1].querySelectorAll('button')].map((b) => b.textContent)).toContain('Cancel');
+  });
+
+  test('the guest list: cancelling a place says who’s emailed and that a payment comes back; gone once it has started', async () => {
+    getMyHost.mockResolvedValue(built());
+    const g = event({ id: id(75), title: 'Sound bath', price_inr: 800 });
+    getMyGathering.mockResolvedValue(g);
+    listRsvps.mockResolvedValue([guest(g.id, 'r1'), guest(g.id, 'r2', { name: 'Ravi', email: null, seats: 1 })]);
+    await open(`/sanctuary/host/rsvps/${g.id}`);
+    expect(listRsvps).toHaveBeenCalledWith(g.id);
+    const cancelFor = (name) => act(async () => { [...el.querySelectorAll('tbody tr')].find((tr) => tr.textContent.includes(name)).querySelector('button').click(); });
+    await cancelFor('Meera');
+    expect(text('#sn-dialog-b')).toBe('Meera is emailed that their place is cancelled, and if they paid, it’s refunded in full. 2 places free up for someone else.');
+    await act(async () => { byText('button', 'Keep it').click(); });
+    await cancelFor('Ravi');
+    expect(text('#sn-dialog-b')).toBe('Ravi gave no email, so let them know yourself. If they paid, it’s refunded in full. 1 place frees up for someone else.');
+    setRsvpStatus.mockRejectedValue(new Error('place_final'));
+    await act(async () => { byText('button', 'Cancel booking').click(); });
+    expect(text('.sn-failure')).toBe('A cancelled place can’t be restored.');
+
+    act(() => root.unmount()); root = null;
+    getMyGathering.mockResolvedValue({ ...g, starts_at: at(0, -1), ends_at: at(0, 1) });
+    await open(`/sanctuary/host/rsvps/${g.id}`);
+    expect(el.querySelectorAll('tbody tr')).toHaveLength(2);
+    expect(el.querySelectorAll('tbody button')).toHaveLength(0);
+  });
+
+  test('a free event’s guest list says nothing of refunds', async () => {
+    getMyHost.mockResolvedValue(built());
+    const g = event({ id: id(76), title: 'Breath circle' });
+    getMyGathering.mockResolvedValue(g);
+    listRsvps.mockResolvedValue([guest(g.id, 'r1', { seats: 1 })]);
+    await open(`/sanctuary/host/rsvps/${g.id}`);
+    await act(async () => { el.querySelector('tbody button').click(); });
+    expect(text('#sn-dialog-b')).toBe('Meera is emailed that their place is cancelled. 1 place frees up for someone else.');
+  });
+
+  test('the price holds once anyone has a place: the field is locked and says why, and the saved price is the booked one', async () => {
+    getMyHost.mockResolvedValue(built());
+    const live = event({ id: id(80), title: 'Sound bath', price_inr: 800, capacity: 20 });
+    getMyGathering.mockResolvedValue(live);
+    listRsvps.mockResolvedValue([guest(live.id, 'r1')]);
+    saveGathering.mockResolvedValue(live);
+    // a draft kept on this device from before, with another price in it
+    const key = `sn-event-draft:${UID}:${live.id}`;
+    localStorage.setItem(key, JSON.stringify({ ...offeringToForm(live), price: '1200' }));
+    try {
+      await open(`/sanctuary/host/edit/${live.id}`);
+      expect(listRsvps).toHaveBeenCalledWith(live.id);
+      const price = $('#sn-e-price');
+      expect(price.disabled).toBe(true);
+      expect(price.value).toBe('800');
+      expect(text('label[for="sn-e-price"] .sn-hint')).toBe('Guests have booked at this price, so it can’t change. To change it, cancel and publish again.');
+      // a new title is no change of date, time or place: it saves straight away, at the booked price
+      await type($('#sn-e-title'), 'Sound bath, slowly');
+      await act(async () => { byText('button', 'Save changes').click(); });
+      await flush();
+      expect($('[role="alertdialog"]')).toBeNull();
+      expect(saveGathering.mock.calls[0][1]).toMatchObject({ title: 'Sound bath, slowly', price_inr: 800 });
+    } finally { localStorage.removeItem(key); }
+  });
+
+  test('no places yet: the price can change; if someone books meanwhile, the refusal says why', async () => {
+    getMyHost.mockResolvedValue(built());
+    const live = event({ id: id(81), title: 'Sound bath', price_inr: 800 });
+    getMyGathering.mockResolvedValue(live);
+    listRsvps.mockResolvedValue([guest(live.id, 'r1', { status: 'cancelled' })]);
+    saveGathering.mockRejectedValue(new Error('price_locked'));
+    await open(`/sanctuary/host/edit/${live.id}`);
+    expect($('#sn-e-price').disabled).toBe(false);
+    await type($('#sn-e-price'), '900');
+    await act(async () => { byText('button', 'Save changes').click(); });
+    await flush();
+    expect(saveGathering.mock.calls[0][1]).toMatchObject({ price_inr: 900 });
+    expect(text('#sn-e-failure')).toBe('Guests have booked at this price, so it can’t change. To change it, cancel and publish again.');
+  });
+
+  test('a new date, time or place for a booked event asks before it’s emailed to the guests, then saves', async () => {
+    getMyHost.mockResolvedValue(built());
+    const live = event({ id: id(85), title: 'Sound bath', price_inr: 800, starts_at: istToIso(ymd(6), '18:00'), ends_at: istToIso(ymd(6), '19:30') });
+    getMyGathering.mockResolvedValue(live);
+    listRsvps.mockResolvedValue([guest(live.id, 'r1'), guest(live.id, 'r2', { seats: 1 }), guest(live.id, 'r3', { status: 'cancelled' })]);
+    saveGathering.mockResolvedValue(live);
+    await open(`/sanctuary/host/edit/${live.id}`);
+
+    await type($('#sn-e-start'), '18:30');
+    await act(async () => { byText('button', 'Save changes').click(); });
+    expect(saveGathering).not.toHaveBeenCalled(); // asked first
+    expect(text('#sn-dialog-h')).toBe('Email 2 guests the new details?');
+    expect(text('#sn-dialog-b')).toBe('Everyone who booked is emailed the new time, with a new calendar file. Anyone who can’t make it can cancel for a full refund.');
+    await act(async () => { byText('button', 'Keep editing').click(); });
+    expect($('[role="alertdialog"]')).toBeNull();
+    expect(saveGathering).not.toHaveBeenCalled();
+
+    // a new day too; and Enter in a field asks the same
+    await type($('#sn-e-date'), ymd(8));
+    await act(async () => { $('form.sn-editor-grid').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
+    expect(saveGathering).not.toHaveBeenCalled();
+    expect(text('#sn-dialog-b')).toBe('Everyone who booked is emailed the new date and time, with a new calendar file. Anyone who can’t make it can cancel for a full refund.');
+    await act(async () => { byText('button', 'Save and email guests').click(); });
+    await flush();
+    expect(saveGathering).toHaveBeenCalledTimes(1);
+    expect(saveGathering.mock.calls[0][1]).toMatchObject({ starts_at: istToIso(ymd(8), '18:30'), price_inr: 800 });
+  });
+
+  test('a change of time with nobody booked, or a booked event’s details alone, saves as before', async () => {
+    getMyHost.mockResolvedValue(built());
+    const live = event({ id: id(86), title: 'Sound bath', starts_at: istToIso(ymd(6), '18:00'), ends_at: istToIso(ymd(6), '19:30') });
+    getMyGathering.mockResolvedValue(live);
+    listRsvps.mockResolvedValue([]);
+    saveGathering.mockResolvedValue(live);
+    await open(`/sanctuary/host/edit/${live.id}`);
+    await type($('#sn-e-start'), '18:30');
+    await act(async () => { byText('button', 'Save changes').click(); });
+    await flush();
+    expect($('[role="alertdialog"]')).toBeNull();
+    expect(saveGathering).toHaveBeenCalledTimes(1);
+  });
+
+  test('“every date to come” of a booked class: a new time asks first, counting each guest once', async () => {
+    const rows = mondays();
+    await editLater(rows, [
+      { offering_id: rows[1].id, seats: 2, status: 'confirmed' },
+      { offering_id: rows[2].id, seats: 1, status: 'confirmed' },
+      { offering_id: rows[2].id, seats: 1, status: 'confirmed' },
+    ]);
+    expect($('#sn-e-price').disabled).toBe(true); // later dates have places
+    await type($('#sn-e-start'), '18:30');
+    await act(async () => { byText('button', 'Save every date to come').click(); });
+    expect(updateSeries).not.toHaveBeenCalled();
+    expect(text('#sn-dialog-h')).toBe('Email 3 guests the new details?');
+    expect(text('#sn-dialog-b')).toBe('Everyone who booked is emailed the new time, with a new calendar file. Anyone who can’t make it can cancel.');
+    await act(async () => { byText('button', 'Save and email guests').click(); });
+    await flush();
+    expect(updateSeries).toHaveBeenCalledTimes(1);
+    expect(updateSeries.mock.calls[0][3]).toBe('18:30');
+  });
+
+  test('taking a date off and a new time: one question, which says both', async () => {
+    const rows = mondays();
+    await editLater(rows, [
+      { offering_id: rows[1].id, seats: 2, status: 'confirmed' },
+      { offering_id: rows[2].id, seats: 1, status: 'confirmed' },
+    ]);
+    await type($('#sn-e-until'), isoDay(rows[1]));
+    await type($('#sn-e-start'), '18:30');
+    await act(async () => { byText('button', 'Save every date to come').click(); });
+    expect(text('#sn-dialog-h')).toBe('Take 1 date off?');
+    expect(text('#sn-dialog-b')).toBe(`${formatDay(rows[2].starts_at)} goes. 1 person has a place. They’re emailed that it’s off. The 1 guest on the dates that stay is emailed the new time. This can’t be undone.`);
   });
 });
