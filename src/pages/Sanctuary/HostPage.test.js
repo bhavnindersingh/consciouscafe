@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { HelmetProvider } from 'react-helmet-async';
 import HostPage, { validateIntro } from './HostPage';
 import {
-  getMyHost, requestToHost, listMyGatherings, listRsvps, getMyGathering, saveGathering, listRoomBusy,
+  getMyHost, requestToHost, updateMyHost, listMyGatherings, listRsvps, getMyGathering, saveGathering, listRoomBusy,
   listSeries, createSeries, updateSeries, setGatheringStatus, deleteDraft, uploadImage, acceptAgreement,
   setRsvpStatus, setSeriesStatus,
 } from '../../services/sanctuaryService';
@@ -92,9 +92,12 @@ const type = (input, value) => act(() => {
 test('the introduction is a note to the Conscious team: it asks for one, and never calls it a profile', () => {
   expect(validateIntro({ displayName: 'Asha', intro: '', link: '', phone: '' }).errors.intro).toMatch(/few lines/);
   expect(validateIntro({ displayName: 'Asha', intro: 'Hi there', link: '', phone: '' }).errors.intro).toMatch(/A little more/);
-  const ok = validateIntro({ displayName: ' Asha ', intro: '  I hold sound baths, monthly, in Auroville.  ', link: '', phone: '' });
+  const ok = validateIntro({ displayName: ' Asha ', intro: '  I hold sound baths, monthly, in Auroville.  ', link: '', phone: ' 98765 43210 ' });
   expect(ok.errors).toEqual({});
-  expect(ok.value).toEqual({ displayName: 'Asha', intro: 'I hold sound baths, monthly, in Auroville.', link: '', phone: '' });
+  expect(ok.value).toEqual({ displayName: 'Asha', intro: 'I hold sound baths, monthly, in Auroville.', link: '', phone: '98765 43210' });
+  // the phone is required: the Conscious team must be able to reach every organiser
+  expect(validateIntro({ displayName: 'Asha', intro: 'I hold sound baths, monthly.', link: '', phone: '' }).errors.phone).toMatch(/Add your phone number/);
+  expect(validateIntro({ displayName: 'Asha', intro: 'I hold sound baths, monthly.', link: '', phone: '12345' }).errors.phone).toMatch(/10 to 15 digits/);
 });
 
 test('signed in for the first time: introduce yourself — step two of three, name filled from Google', async () => {
@@ -138,13 +141,14 @@ test('sending it: the text goes to intro, not the public bio; then they see what
 
   const intro = 'I hold sound baths and would love a monthly evening at the Sanctuary.';
   type($('#sn-h-intro'), intro);
-  requestToHost.mockResolvedValue(row({ status: 'requested', intro }));
+  type($('#sn-h-phone'), '+91 98765 43210');
+  requestToHost.mockResolvedValue(row({ status: 'requested', intro, phone: '+91 98765 43210' }));
   await act(async () => { byText('button', 'Send my introduction').click(); });
   // the facilitator agreement comes first: nothing is sent until they agree
   expect(requestToHost).not.toHaveBeenCalled();
   expect($('[role="dialog"]').getAttribute('aria-modal')).toBe('true');
   await act(async () => { byText('button', 'Agree and continue').click(); });
-  expect(requestToHost).toHaveBeenCalledWith(UID, { displayName: 'Asha Rao', intro, link: '', phone: '', agreementVersion: FACILITATOR_AGREEMENT.version });
+  expect(requestToHost).toHaveBeenCalledWith(UID, { displayName: 'Asha Rao', intro, link: '', phone: '+91 98765 43210', agreementVersion: FACILITATOR_AGREEMENT.version });
   expect(requestToHost.mock.calls[0][1]).not.toHaveProperty('bio');
   expect(auth.refreshHost).toHaveBeenCalled();
   expect(text('h1')).toBe('Thank you, Asha. Your introduction is with us.');
@@ -153,10 +157,50 @@ test('sending it: the text goes to intro, not the public bio; then they see what
 });
 
 const INTRO = 'I hold sound baths and would love a monthly evening at the Sanctuary.';
+
+test('no phone, no request: the form asks for it before anything else happens', async () => {
+  getMyHost.mockResolvedValue(null);
+  await open();
+  expect(text('label[for="sn-h-phone"] .sn-label')).toBe('Phone');
+  expect($('#sn-h-phone').required).toBe(true);
+  // asked before the one optional field
+  expect($('#sn-h-phone').compareDocumentPosition($('#sn-h-link')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  type($('#sn-h-intro'), 'I hold sound baths and would love a monthly evening at the Sanctuary.');
+  await act(async () => { byText('button', 'Send my introduction').click(); });
+  expect($('[role="dialog"]')).toBeNull();
+  expect(requestToHost).not.toHaveBeenCalled();
+  expect(document.activeElement.id).toBe('sn-h-phone');
+  expect(text('label[for="sn-h-phone"] .sn-err')).toMatch(/Add your phone number/);
+});
+
+test('a page open from before the rule: the database’s refusal is said the way the form says it', async () => {
+  await readyToSend();
+  requestToHost.mockRejectedValueOnce(Object.assign(new Error('new row for relation "sanctuary_hosts" violates check constraint "sanctuary_hosts_phone_required"'), { code: '23514' }));
+  await act(async () => { byText('button', 'Agree and continue').click(); });
+  expect(text('.sn-failure')).toBe('Add your phone number, so the Conscious team can reach you.');
+});
+
+test('the profile can’t be saved without a phone either', async () => {
+  const scroll = Element.prototype.scrollIntoView;
+  Element.prototype.scrollIntoView = () => {};
+  try {
+    getMyHost.mockResolvedValue(row({ phone: null }));
+    await open('/sanctuary/host/profile');
+    expect(text('label[for="sn-p-phone"] .sn-label')).toBe('Phone');
+    expect($('#sn-p-phone').required).toBe(true);
+    await act(async () => { byText('button', 'Save your profile').click(); });
+    expect(updateMyHost).not.toHaveBeenCalled();
+    expect(document.activeElement.id).toBe('sn-p-phone');
+    expect(text('label[for="sn-p-phone"] .sn-err')).toMatch(/Add your phone number/);
+  } finally {
+    Element.prototype.scrollIntoView = scroll;
+  }
+});
 async function readyToSend() {
   getMyHost.mockResolvedValue(null);
   await open();
   type($('#sn-h-intro'), INTRO);
+  type($('#sn-h-phone'), '98765 43210');
   await act(async () => { byText('button', 'Send my introduction').click(); });
 }
 
@@ -170,6 +214,7 @@ test('the facilitator agreement: its whole text, who signs, and focus on the tex
   expect($('[role="dialog"]')).toBeNull();
 
   type($('#sn-h-intro'), INTRO);
+  type($('#sn-h-phone'), '98765 43210');
   await act(async () => { byText('button', 'Send my introduction').click(); });
   const dialog = $('[role="dialog"]');
   expect(text('#sn-agree-h')).toBe('Facilitator agreement');

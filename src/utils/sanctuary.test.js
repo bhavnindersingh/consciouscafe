@@ -1,4 +1,5 @@
 import {
+  organiserPhoneError, phoneRefused,
   istToIso, isoToIstParts, formatDay, formatClock, formatWhen, formatTimes, formatLongDay, formatWhenLong, whenParts, dateBlock, monthLabel, groupByMonth,
   kindLabel, filterByKind, priceLabel, seatsLabel, isFull, rsvpState, normalisePhone,
   validateRsvp, validateOffering, emptyOfferingForm, offeringToForm, duplicateForm,
@@ -1031,4 +1032,23 @@ describe('guests to tell, and what a change moves', () => {
     expect(movedParts({ ...offeringToForm(away), location: 'Garden Shala' }, away)).toEqual(['place']);
     expect(movedParts(offeringToForm(away), null)).toEqual([]);
   });
+});
+
+// ── an organiser's phone (required, 2026-12-12; POS 20261212200000) ─────────
+
+test('organiserPhoneError: an organiser must give a full phone number', () => {
+  expect(organiserPhoneError('')).toMatch(/Add your phone number/);
+  expect(organiserPhoneError('   ')).toMatch(/Add your phone number/);
+  expect(organiserPhoneError(null)).toMatch(/Add your phone number/);
+  expect(organiserPhoneError('98765')).toMatch(/10 to 15 digits/);
+  expect(organiserPhoneError('9999999999')).toMatch(/10 to 15 digits/);
+  expect(organiserPhoneError('+91 98765 43210 0000000')).toBe('That number is too long.');
+  expect(organiserPhoneError('+91 98765 43210')).toBeNull();
+  expect(organiserPhoneError(' 98765-43210 ')).toBeNull();
+});
+
+test('phoneRefused: the database’s own refusal is recognised, nothing else is', () => {
+  expect(phoneRefused({ message: 'new row for relation "sanctuary_hosts" violates check constraint "sanctuary_hosts_phone_required"' })).toBe(true);
+  expect(phoneRefused({ message: 'duplicate key value' })).toBe(false);
+  expect(phoneRefused(null)).toBe(false);
 });

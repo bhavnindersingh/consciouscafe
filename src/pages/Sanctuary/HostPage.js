@@ -16,6 +16,7 @@ import {
   withWhere, looksLikeSanctuary, roomWindow, roomClashes, busyLabel, roomTakenMessage, isoToIstParts, inHouse,
   profileGaps, listWords, hostEventState, hostStateCounts, HOST_STATE_ORDER, seriesChange,
   formPhotos, withPhotos, movePhoto, coverPhoto, hasCover, eventPhotos, reviewSoon, seriesMaxUntil, datesByMonth,
+  organiserPhoneError, phoneRefused,
 } from '../../utils/sanctuary';
 import {
   DateTile, KindTag, Field, Spinner, GatheringVideo, useKeyboardOpen,
@@ -114,11 +115,13 @@ export function validateIntro(form) {
   if (!v.intro) errors.intro = 'Write a few lines about yourself and what you’d like to hold.';
   else if (v.intro.length < LIMITS.introMin) errors.intro = 'A little more, please: a few lines, so we know who we’re saying yes to.';
   if (v.link && !/^https?:\/\/\S+\.\S+/i.test(v.link)) errors.link = 'A full link, starting with https://';
-  if (v.phone.length > LIMITS.hostPhoneMax) errors.phone = 'That number is too long.';
+  const phone = organiserPhoneError(v.phone);
+  if (phone) errors.phone = phone;
   return { errors, value: v };
 }
 
-const INTRO_FIELD_ID = { displayName: 'sn-h-name', intro: 'sn-h-intro', link: 'sn-h-link', phone: 'sn-h-phone' };
+// in the order the form asks, so a send with gaps goes to the first one
+const INTRO_FIELD_ID = { displayName: 'sn-h-name', intro: 'sn-h-intro', phone: 'sn-h-phone', link: 'sn-h-link' };
 
 /**
  * Introduce yourself — a note to the Conscious team, not a profile. It goes to the
@@ -151,7 +154,7 @@ function IntroForm({ initialName, email, onSubmit }) {
   const agree = async () => {
     setBusy(true);
     try { await onSubmit({ ...agreeing, agreementVersion: FACILITATOR_AGREEMENT.version }); } catch (err) {
-      setFailure(err.message || 'That didn’t send. Please try again.');
+      setFailure(phoneRefused(err) ? organiserPhoneError('') : err.message || 'That didn’t send. Please try again.');
       setBusy(false);
       setAgreeing(null);
     }
@@ -165,11 +168,11 @@ function IntroForm({ initialName, email, onSubmit }) {
       <Field label="Your introduction" error={errors.intro} hint="Who you are, what you’d like to hold (a class, a workshop, an evening) and where you’ve held it before." htmlFor="sn-h-intro">
         <textarea id="sn-h-intro" rows={7} value={form.intro} onChange={set('intro')} onBlur={blur('intro')} maxLength={LIMITS.introMax} />
       </Field>
+      <Field label="Phone" error={errors.phone} hint="So the Conscious team can reach you about your events. Never shown on the site." htmlFor="sn-h-phone">
+        <input id="sn-h-phone" type="tel" value={form.phone} onChange={set('phone')} onBlur={blur('phone')} maxLength={LIMITS.hostPhoneMax} autoComplete="tel" required />
+      </Field>
       <Field label="Website or Instagram (optional)" error={errors.link} hint="So we can see your work." htmlFor="sn-h-link">
         <input id="sn-h-link" type="url" placeholder="https://" value={form.link} onChange={set('link')} onBlur={blur('link')} maxLength={LIMITS.linkMax} />
-      </Field>
-      <Field label="Phone (optional)" error={errors.phone} hint="In case we’d like to call. Never shown on the site." htmlFor="sn-h-phone">
-        <input id="sn-h-phone" type="tel" value={form.phone} onChange={set('phone')} onBlur={blur('phone')} maxLength={LIMITS.hostPhoneMax} autoComplete="tel" />
       </Field>
       <p className="sn-hint sn-agree-note">
         Before it’s sent, you’ll read and agree to our{' '}

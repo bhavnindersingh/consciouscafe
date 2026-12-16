@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { updateMyHost, uploadImage, removeImage, imageUrl } from '../../services/sanctuaryService';
 import { LIMITS, IMAGE_TYPES } from '../../constants/sanctuary';
-import { profileGaps } from '../../utils/sanctuary';
+import { profileGaps, organiserPhoneError } from '../../utils/sanctuary';
 import { Field, useFieldErrors, useKeyboardOpen } from './parts';
 
 const ACCEPT = IMAGE_TYPES.join(',');
@@ -17,7 +17,8 @@ function validateProfile(form) {
   if (v.displayName.length < LIMITS.hostNameMin || v.displayName.length > LIMITS.hostNameMax) errors.displayName = 'The name people will see, 2 to 80 characters.';
   if (v.tagline.length > LIMITS.taglineMax) errors.tagline = `Up to ${LIMITS.taglineMax} characters.`;
   if (v.link && !/^https?:\/\/\S+\.\S+/i.test(v.link)) errors.link = 'A full link, starting with https://';
-  if (v.phone.length > LIMITS.hostPhoneMax) errors.phone = 'That number is too long.';
+  const phone = organiserPhoneError(v.phone);
+  if (phone) errors.phone = phone;
   if (v.placeAddress && !v.placeName) errors.placeName = 'Name the place, too.';
   return { errors, value: v };
 }
@@ -312,8 +313,8 @@ export default function OrganiserPageEditor({ host, onSaved }) {
 
         <section className="sn-step">
           <h2 className="sn-step-h">For the Conscious team <span className="sn-step-note">Never shown</span></h2>
-          <Field label="Phone (optional)" error={errors.phone} hint="In case we need to reach you about an event." htmlFor="sn-p-phone">
-            <input id="sn-p-phone" onBlur={blur('phone')} type="tel" value={form.phone} onChange={set('phone')} maxLength={LIMITS.hostPhoneMax} autoComplete="tel" />
+          <Field label="Phone" error={errors.phone} hint="So the Conscious team can reach you about your events. Never shown on the site." htmlFor="sn-p-phone">
+            <input id="sn-p-phone" onBlur={blur('phone')} type="tel" value={form.phone} onChange={set('phone')} maxLength={LIMITS.hostPhoneMax} autoComplete="tel" required />
           </Field>
         </section>
 

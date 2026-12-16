@@ -7,6 +7,7 @@
  * can't shift it. Never `new Date('YYYY-MM-DD')` — that is midnight UTC.
  */
 import { OFFERING_KINDS, LIMITS, DEFAULT_LOCATION, RSVP_ERROR_COPY, HOST_ERROR_COPY, WEEKDAYS, EVENT_PHOTO } from '../constants/sanctuary';
+import { phoneDigitsOk } from './account';
 
 const TZ = 'Asia/Kolkata';
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -1102,3 +1103,21 @@ export function byDay(items) {
   }
   return out;
 }
+
+/**
+ * An organiser's phone number is required (the owners' rule, 2026-12-12): the
+ * introduction and the profile both ask for it, so the Conscious team can always
+ * reach whoever holds an event. 10–15 digits, as bookings ask (phoneDigitsOk).
+ * The database holds every organiser row to 10 digits or more (POS
+ * 20261212200000, check sanctuary_hosts_phone_required). null when it's fine.
+ */
+export function organiserPhoneError(phone) {
+  const p = String(phone || '').trim();
+  if (!p) return 'Add your phone number, so the Conscious team can reach you.';
+  if (p.length > LIMITS.hostPhoneMax) return 'That number is too long.';
+  if (!phoneDigitsOk(p)) return 'A full phone number, with 10 to 15 digits.';
+  return null;
+}
+
+/** The database's own refusal of a missing phone (a page open from before the rule), said as the form says it. */
+export const phoneRefused = (e) => /sanctuary_hosts_phone_required/.test(`${e?.message || ''} ${e?.details || ''}`);
