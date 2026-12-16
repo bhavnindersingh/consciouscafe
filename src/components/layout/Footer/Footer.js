@@ -83,7 +83,11 @@ const Footer = () => {
       </div>
 
       <div className="footer-bottom">
-        <span className="ft-copy">© 2026 Conscious Café, Auroville Road</span>
+        <div className="ft-copy">
+          <p>© 2026 Conscious Café, Auroville Road</p>
+          {/* the legal entity, as on the GST certificate — WhatsApp's display-name review looks for this line */}
+          <p className="ft-entity">Conscious Cafe is operated by Kavas Conscious Living LLP · GSTIN 33AAZFK1715F1ZA</p>
+        </div>
         <nav className="ft-legal" aria-label="Legal">
           <Link to="/privacy-policy">Privacy</Link>
           <Link to="/terms-of-service">Terms</Link>

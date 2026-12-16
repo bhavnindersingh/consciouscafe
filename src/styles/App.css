@@ -352,6 +352,9 @@ button { font-family: inherit; cursor: pointer; }
 .home-strand-status { font-family: var(--ui); font-size: 14px; letter-spacing: 0; color: var(--forest); }
 
 .home-place-live { margin-top: clamp(40px, 7vh, 88px); }
+.home-place-live .home-orgs { margin-top: 0; }
+/* what's on, straight under the hero: its own section, the calendar's rule on top */
+.home-whatson + .home-place { padding-top: clamp(56px, 8vh, 110px); }
 .home-next { min-height: 200px; border-top: 1px solid var(--ink); padding-top: clamp(20px, 3vh, 28px); }
 .home-next-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px 32px; flex-wrap: wrap; margin-bottom: 10px; }
 .home-next-h { font-family: var(--display); font-weight: 400; font-size: clamp(26px, 2.6vw, 38px); line-height: 1.1; }
@@ -432,6 +435,7 @@ button { font-family: inherit; cursor: pointer; }
 /* bottom bar */
 .footer-bottom { max-width: 1500px; margin: clamp(40px,6vh,72px) auto 0; padding-top: 26px; border-top: 1px solid rgba(255,255,255,.16);
   display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px 28px; font-family: var(--ui); font-size: 14px; letter-spacing: 0; color: rgba(255,255,255,.5); }
+.ft-copy { display: flex; flex-direction: column; gap: 4px; }
 .footer-bottom .ft-legal { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .footer-bottom .ft-legal a { margin-bottom: 0; font-family: var(--ui); font-size: 14px; letter-spacing: 0; color: rgba(255,255,255,.5); }
 .footer-bottom .ft-legal span { color: rgba(255,255,255,.3); }

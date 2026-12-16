@@ -77,3 +77,16 @@ test('a signed-in customer who doesn’t organise is never shown “Go to your e
   expect(el.querySelector('#host .home-host-acts a')).toBeNull();
   expect(el.querySelector('#host .home-host-acts .btn').textContent).toBe('Become an organiser');
 });
+
+test('what’s on at the Sanctuary comes straight after the hero; the organisers stay in the place section', () => {
+  mount([]);
+  const hero = el.querySelector('header.hero');
+  const next = hero.nextElementSibling;
+  expect(next.classList.contains('home-whatson')).toBe(true);
+  expect(next.getAttribute('aria-labelledby')).toBe('home-next-h');
+  expect(next.querySelector('.home-next')).not.toBeNull();
+  expect(next.nextElementSibling.id).toBe('place');
+  // the place section keeps the people behind the calendar, not the calendar
+  expect(el.querySelector('#place .home-next')).toBeNull();
+  expect(el.querySelector('#place .home-place-live .home-orgs')).not.toBeNull();
+});

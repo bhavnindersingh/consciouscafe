@@ -4,8 +4,15 @@ import { updateMyHost, uploadImage, removeImage, imageUrl } from '../../services
 import { LIMITS, IMAGE_TYPES } from '../../constants/sanctuary';
 import { profileGaps, organiserPhoneError } from '../../utils/sanctuary';
 import { Field, useFieldErrors, useKeyboardOpen } from './parts';
+import { siteConfig } from '../../utils/seoData';
 
 const ACCEPT = IMAGE_TYPES.join(',');
+
+/** A mail asking the Conscious team to take this profile down, naming it so they know whose. */
+export const takeDownMail = (userId) => `mailto:${siteConfig.business.email}?${new URLSearchParams({
+  subject: 'Please take down my organiser profile',
+  body: `My profile: ${siteConfig.url}/sanctuary/hosts/${userId}\n`,
+}).toString().replace(/\+/g, '%20')}`;
 
 /** The profile's rules: { errors, value } (value: the trimmed text fields). */
 function validateProfile(form) {
@@ -316,6 +323,12 @@ export default function OrganiserPageEditor({ host, onSaved }) {
           <Field label="Phone" error={errors.phone} hint="So the Conscious team can reach you about your events. Never shown on the site." htmlFor="sn-p-phone">
             <input id="sn-p-phone" onBlur={blur('phone')} type="tel" value={form.phone} onChange={set('phone')} maxLength={LIMITS.hostPhoneMax} autoComplete="tel" required />
           </Field>
+          {/* Only a Sanctuary manager can delete an organiser (RLS); this says how to ask. */}
+          <p className="sn-fine">
+            Want your profile taken down? Write to the Conscious team at{' '}
+            <a href={takeDownMail(host.user_id)}>{siteConfig.business.email}</a>. Your events come down with it. Any still
+            to come are cancelled first, so their guests are told.
+          </p>
         </section>
 
         {failure && <p className="sn-failure" role="alert">{failure}</p>}

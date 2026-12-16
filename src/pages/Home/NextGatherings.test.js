@@ -1,7 +1,7 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
-import NextGatherings from './NextGatherings';
+import NextGatherings, { HomeOrganisers } from './NextGatherings';
 import { listGatherings, listOrganisers } from '../../services/sanctuaryService';
 
 jest.mock('../../services/sanctuaryService', () => ({
@@ -28,9 +28,9 @@ beforeEach(() => {
 afterEach(() => { act(() => root.unmount()); el.remove(); jest.useRealTimers(); });
 
 // jsdom has no IntersectionObserver, so the fetch waits for the idle timer.
-async function mount() {
+async function mount(node = <NextGatherings />) {
   root = createRoot(el);
-  await act(async () => { root.render(<MemoryRouter><NextGatherings /></MemoryRouter>); });
+  await act(async () => { root.render(<MemoryRouter>{node}</MemoryRouter>); });
   expect(el.textContent).toContain('Looking up the calendar');
   await act(async () => { jest.advanceTimersByTime(3000); });
   for (let i = 0; i < 4; i += 1) await act(async () => { await Promise.resolve(); });
@@ -56,6 +56,17 @@ test('one gathering reads as the next one and links to its page', async () => {
   expect(cards[0].querySelector('a.evc-link').textContent).toBe('Gathering a');
   expect(cards[0].textContent).toContain('Tue 10 Nov');
   expect(cards[0].textContent).toContain('with Asha');
+});
+
+test('its own section’s heading (an h2 the section is named by), each card’s title an h3, and no organisers in it', async () => {
+  listGatherings.mockResolvedValue([row('a'), row('b', { starts_at: '2026-11-12T01:30:00Z', ends_at: '2026-11-12T02:45:00Z' })]);
+  await mount();
+  const h = el.querySelector('.home-next-h');
+  expect(h.tagName).toBe('H2');
+  expect(h.id).toBe('home-next-h');
+  expect([...el.querySelectorAll('.evc')].map((c) => c.querySelector('h3')?.textContent)).toEqual(['Gathering a', 'Gathering b']);
+  expect(el.querySelector('.home-orgs')).toBeNull();
+  expect(listOrganisers).not.toHaveBeenCalled();
 });
 
 test('several: capped at three, a weekly series shown once with its other dates', async () => {
@@ -120,7 +131,9 @@ test('no outside events, no line about them', async () => {
   expect(el.querySelector('.home-next-away')).toBeNull();
 });
 
-describe('organisers under what’s on', () => {
+describe('the newest organisers (HomeOrganisers, further down the page)', () => {
+  // both blocks, as the home page has them, so each is seen to stand without the other
+  const both = <><NextGatherings /><HomeOrganisers /></>;
   const person = (id, extra = {}) => ({ id, display_name: `Organiser ${id}`, tagline: null, avatar_path: null, place_name: null, upcoming: 0, ...extra });
 
   test('the newest few, each a link to their page that comes back home', async () => {
@@ -129,7 +142,7 @@ describe('organisers under what’s on', () => {
       person('h1', { tagline: 'Sound and silence', upcoming: 2, avatar_path: 'h1/me.jpg' }),
       person('h2', { place_name: 'Kuilapalayam' }), person('h3'), person('h4'), person('h5'),
     ]);
-    await mount();
+    await mount(both);
     const block = el.querySelector('.home-orgs');
     expect(block.querySelector('h3').textContent).toBe('Newest organisers');
     const links = [...block.querySelectorAll('.orgl-item')];
@@ -146,7 +159,7 @@ describe('organisers under what’s on', () => {
 
   test('before sanctuary_organisers() exists: whoever has something on, not called newest', async () => {
     listGatherings.mockResolvedValue([row('a', { host_id: 'asha' }), row('b', { host_id: 'asha' }), row('c', { host_id: 'ravi', host_name: 'Ravi' })]);
-    await mount();
+    await mount(both);
     const block = el.querySelector('.home-orgs');
     expect(block.querySelector('h3').textContent).toBe('Meet the organisers');
     expect([...block.querySelectorAll('.orgl-name')].map((n) => n.textContent)).toEqual(['Asha', 'Ravi']);
@@ -156,7 +169,7 @@ describe('organisers under what’s on', () => {
   test('the calendar failing still leaves the organisers', async () => {
     listGatherings.mockRejectedValue(new Error('offline'));
     listOrganisers.mockResolvedValue([person('h1')]);
-    await mount();
+    await mount(both);
     expect(el.textContent).toContain('The calendar didn’t load just now');
     expect(el.querySelector('.home-orgs .orgl-item').getAttribute('href')).toBe('/sanctuary/hosts/h1');
   });
@@ -164,7 +177,7 @@ describe('organisers under what’s on', () => {
   test('no organisers, no section', async () => {
     listGatherings.mockResolvedValue([]);
     listOrganisers.mockResolvedValue([]);
-    await mount();
+    await mount(both);
     expect(el.querySelector('.home-orgs')).toBeNull();
   });
 });

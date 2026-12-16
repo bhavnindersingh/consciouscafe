@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Hero from '../../../pages/Home/Hero';
-import NextGatherings from '../../../pages/Home/NextGatherings';
+import NextGatherings, { HomeOrganisers } from '../../../pages/Home/NextGatherings';
 import SEO from '../../seo/SEO/SEO';
 import { pageData, generateStructuredData, siteConfig } from '../../../utils/seoData';
 import PhotoPending from '../../common/PhotoPending/PhotoPending';
@@ -173,8 +173,9 @@ function Place() {
           ))}
         </ol>
 
+        {/* the people behind the calendar; the calendar itself is up under the hero */}
         <div className="home-place-live">
-          <NextGatherings />
+          <HomeOrganisers />
         </div>
       </div>
     </section>
@@ -262,7 +263,14 @@ const ProductGrid = ({ products = [], onAddToCart, onProductClick }) => {
 
       <Hero />
 
-      {/* The place: café + Sanctuary as one, with the live calendar */}
+      {/* What's on at the Sanctuary, straight after the hero (asked for 2026-12-12) */}
+      <section className="section tight home-whatson" aria-labelledby="home-next-h">
+        <div className="col-head">
+          <NextGatherings />
+        </div>
+      </section>
+
+      {/* The place: café + Sanctuary as one, and the newest organisers */}
       <Place />
 
       {/* The pivot: the practice that runs through all of it, then the kitchen */}
