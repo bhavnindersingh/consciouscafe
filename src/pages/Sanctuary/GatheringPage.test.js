@@ -428,9 +428,42 @@ test('one photo is shown as itself; several become a carousel, the cover first',
   expect($$('.evc-arrow')).toHaveLength(2);
 });
 
-test('no photo: no picture and no empty frame', async () => {
+test('no photo: no picture and no empty frame — the title leads', async () => {
   await open(base);
   expect($('.sn-detail-img')).toBeNull();
+  expect($('.sn-detail').classList.contains('has-poster')).toBe(false);
+  expect($('.sn-detail-back').nextElementSibling).toBe($('.sn-detail-head'));
+});
+
+// The poster leads the page: in the source (so for Tab and a screen reader too,
+// not moved with CSS), it stands before the title, the facts and the words.
+test('the poster comes before the title and the details, one photo or several', async () => {
+  const before = (a, b) => Boolean($(a).compareDocumentPosition($(b)) & Node.DOCUMENT_POSITION_FOLLOWING);
+  const leads = () => {
+    expect($('.sn-detail').classList.contains('has-poster')).toBe(true);
+    // straight after the back link, straight before the header
+    expect($('.sn-detail-back').nextElementSibling).toBe($('.sn-detail-img'));
+    expect($('.sn-detail-img').nextElementSibling).toBe($('.sn-detail-head'));
+    for (const after of ['h1.sn-detail-title', '.sn-glance', '.sn-detail-about', '.sn-detail-video', '.sn-panel', '.sn-more']) {
+      expect(before('.sn-detail-img', after)).toBe(true);
+    }
+    // and the rest keeps its order: what it is, the facts, the words, the video, the form, the other dates
+    expect(before('h1.sn-detail-title', '.sn-glance')).toBe(true);
+    expect(before('.sn-glance', '.sn-detail-about')).toBe(true);
+    expect(before('.sn-detail-about', '.sn-detail-video')).toBe(true);
+    expect(before('.sn-detail-video', '.sn-panel')).toBe(true);
+    expect(before('.sn-panel', '.sn-more')).toBe(true);
+  };
+  const row = { ...base, series_id: 's1', image_path: `${HOST}/1.jpg`, video_url: 'https://youtu.be/dQw4w9WgXcQ' };
+  await open(row, [row, later(1, { series_id: 's1' })]);
+  expect($('.sn-detail-img > img')).not.toBeNull();
+  leads();
+  act(() => root.unmount());
+
+  const many = { ...row, gallery_paths: [`${HOST}/2.jpg`] };
+  await open(many, [many, later(1, { series_id: 's1' })]);
+  expect($('.sn-detail-img .evc-photos.is-page')).not.toBeNull();
+  leads();
 });
 
 describe('paying online for a paid event', () => {

@@ -73,16 +73,22 @@ export function PageSkeleton({ kind = 'detail', label = 'Loading' }) {
   return (
     <div className={`sn-skeleton sn-skel-${kind}`} role="status" aria-live="polite" aria-busy="true">
       <span className="sr-only">{label}</span>
+      {/* the event page (sanctuary.css, .sn-detail): the back link, the poster — sized by
+          the same rule as the real one, so it lands where this stood — then the title and
+          the facts; beside them, where there are two columns, the reserve panel's outline */}
       {show && kind === 'detail' && (
-        <div className="sn-skel-page">
-          <Bar w="120px" h={12} />
-          <div className="sn-skel-head"><Bar w="20%" h={12} /><Bar w="70%" h={56} /></div>
-          <div className="sn-skel-facts">
-            {[0, 1, 2].map((i) => <div key={i}><Bar w="56px" h={12} /><div><Bar w="55%" h={20} /><Bar w="35%" h={12} /></div></div>)}
+        <>
+          <div className="sn-skel-page">
+            <div className="sn-skel-back"><Bar w="96px" h={12} /></div>
+            <span className="sn-skel sn-skel-poster" />
+            <div className="sn-skel-head"><Bar w="20%" h={12} /><Bar w="70%" h={56} /></div>
+            <div className="sn-skel-facts">
+              {[0, 1, 2].map((i) => <div key={i}><Bar w="56px" h={12} /><div><Bar w="55%" h={20} /><Bar w="35%" h={12} /></div></div>)}
+            </div>
+            <Bar w="90%" /><Bar w="80%" /><Bar w="60%" />
           </div>
-          <Bar w="90%" /><Bar w="80%" /><Bar w="60%" />
-          <span className="sn-skel sn-skel-img" />
-        </div>
+          <span className="sn-skel-panel" />
+        </>
       )}
       {show && kind === 'profile' && (
         <>

@@ -431,12 +431,15 @@ const GatheringPage = () => {
         ]}
       />
 
-      {/* Grid areas (sanctuary.css): column one reads top to bottom (back; what,
-          when, where and who at a glance; about; photos; video; other dates);
-          the reserve panel spans column two and sticks. On one column this
-          source order is the reading order — the event first, the form after,
-          with the Reserve bar pinned meanwhile. */}
-      <div className="sn-detail">
+      {/* Grid areas (sanctuary.css): the back link (and the organiser's own
+          note) across the page; then column one reads top to bottom — the
+          poster first (the photos; nothing when there are none), under it
+          what it is and, at a glance, when, where and who; about; video;
+          other dates. The reserve panel spans column two from the poster's
+          top edge and sticks. On one column this source order is the reading
+          order — the poster, the event, then the form — with the Reserve bar
+          pinned meanwhile. Nothing is moved with CSS `order`: Tab follows it. */}
+      <div className={`sn-detail${photos.length ? ' has-poster' : ''}`}>
         <div className="sn-detail-back">
           <Link className="sn-back" to="/sanctuary">← All events</Link>
           {mine && (
@@ -450,6 +453,20 @@ const GatheringPage = () => {
             </div>
           )}
         </div>
+        {/* The poster leads: organisers' photos are posters, often with the event's
+            own words on them, so it's shown whole in the events' one shape (4:5),
+            nothing laid over it. One photo: itself. Several: one at a time, to
+            swipe or step through. No photo: the title leads, as it always did. */}
+        {photos.length === 1 && (
+          <div className="sn-detail-img">
+            <img src={img} alt="" loading="eager" />
+          </div>
+        )}
+        {photos.length > 1 && (
+          <div className="sn-detail-img is-many">
+            <PhotoCarousel className="is-page" paths={photos} label={g.title} eager />
+          </div>
+        )}
         <header className="sn-detail-head">
           <p className="sn-row-tags">
             <KindTag kind={g.kind} />
@@ -541,17 +558,6 @@ const GatheringPage = () => {
               {g.description.split(/\n{2,}/).map((para, i) => <p key={i}>{para}</p>)}
             </div>
           </section>
-        )}
-        {/* one photo: itself, in the events' one shape (4:5). Several: one at a time, to swipe or step through */}
-        {photos.length === 1 && (
-          <div className="sn-detail-img">
-            <img src={img} alt="" loading="eager" />
-          </div>
-        )}
-        {photos.length > 1 && (
-          <div className="sn-detail-img is-many">
-            <PhotoCarousel className="is-page" paths={photos} label={g.title} eager />
-          </div>
         )}
         {(g.video_url || g.video_path) && (
           <div className="sn-detail-video">

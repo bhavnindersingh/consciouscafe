@@ -212,24 +212,47 @@
 .sn-org-again:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 
 /* ── one gathering ──
-   Grid areas: back link; head (what, and at a glance when, where and who);
-   about; photos; video; other dates run down column one. The reserve panel
-   spans column two and sticks. On one column the source order is the reading
-   order — the event, then the form — and the Reserve bar (.sn-reserve-bar)
-   stays pinned until the panel is on screen. */
+   Grid areas: the back link (and the organiser's own note) across the page,
+   as on the organiser's profile. Then column one, top to bottom: the poster
+   (the photos — nothing when there are none); head (what, and at a glance
+   when, where and who); about; video; other dates. The reserve panel spans
+   column two from the poster's top edge and sticks. On one column the source
+   order is the reading order — the poster, the event, then the form — and the
+   Reserve bar (.sn-reserve-bar) stays pinned until the panel is on screen. */
 .sn-detail {
   max-width: 1500px; margin: 0 auto; padding: clamp(104px, 16vh, 172px) var(--gutter) clamp(72px, 12vh, 140px);
   display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(320px, 1fr); grid-template-rows: auto auto auto auto auto 1fr;
   column-gap: clamp(36px, 6vw, 112px); row-gap: 0; align-items: start;
 }
-.sn-detail > .sn-detail-back { grid-column: 1; grid-row: 1; }
-.sn-detail > .sn-detail-head { grid-column: 1; grid-row: 2; }
-.sn-detail > .sn-detail-about { grid-column: 1; grid-row: 3; min-width: 0; }
-.sn-detail > .sn-detail-img { grid-column: 1; grid-row: 4; }
+.sn-detail > .sn-detail-back { grid-column: 1 / -1; grid-row: 1; min-width: 0; }
+.sn-detail > .sn-detail-img { grid-column: 1; grid-row: 2; }
+.sn-detail > .sn-detail-head { grid-column: 1; grid-row: 3; }
+.sn-detail > .sn-detail-about { grid-column: 1; grid-row: 4; min-width: 0; }
 .sn-detail > .sn-detail-video { grid-column: 1; grid-row: 5; min-width: 0; }
 .sn-detail > .sn-more { grid-column: 1; grid-row: 6; min-width: 0; }
-.sn-detail > .sn-panel { grid-column: 2; grid-row: 1 / 7; align-self: start; }
-.sn-detail-video { margin-top: clamp(20px, 3vh, 32px); }
+.sn-detail > .sn-panel { grid-column: 2; grid-row: 2 / 7; align-self: start; }
+.sn-detail-video { margin-top: clamp(32px, 5vh, 56px); }
+
+/* The poster leads the page. With one, the page starts where the profile's
+   cover does (a picture needs less air over it than a display title), and the
+   poster is sized to the screen as well as the column: never so tall that the
+   first screen ends inside it. --poster-room is everything else that screen
+   holds — the header and the space under it, the back link (44 + 16), the gap
+   under the poster, the kind tag and the title's first line (the one big
+   thing stays in sight), and on one column the pinned Reserve bar (--bar).
+   The loading shape (.sn-skel-detail) is sized by the same numbers, so the
+   poster lands where its placeholder stood. */
+.sn-detail.has-poster, .sn-skeleton.sn-skel-detail {
+  --pad-top: calc(64px + clamp(12px, 3vh, 32px));
+  --under: clamp(20px, 3vh, 32px);
+  --bar: 0px;
+  --poster-room: calc(var(--pad-top) + 60px + var(--under) + 36px + var(--fs-display) * 1.02 + 16px + var(--bar));
+  --poster-min: 340px;
+  --screen: 100vh;
+  padding-top: var(--pad-top);
+}
+/* the small viewport where there is one: a phone's first screen, its toolbars showing */
+@supports (height: 100svh) { .sn-detail.has-poster, .sn-skeleton.sn-skel-detail { --screen: 100svh; } }
 .sn-back { font-family: var(--ui); font-size: var(--fs-sm); color: var(--ink-mute); text-decoration: none; display: inline-flex; align-items: center; min-height: 44px; margin-bottom: 16px; }
 /* What it is, then the facts it's decided on, before anything is asked. The
    title is the page's one big thing. */
@@ -255,11 +278,23 @@
 .sn-detail-about .sn-prose { margin-top: 20px; }
 .sn-detail-about .sn-prose p:last-child { margin-bottom: 0; }
 
-.sn-detail-img { margin-top: clamp(32px, 5vh, 56px); }
-/* The events' one shape, 4:5, filled (eventCard.css says why); no wider than a
-   card is tall enough to read, so a portrait doesn't run off the screen. */
-.sn-detail-img { width: min(100%, 520px); }
+/* The events' one shape, 4:5, filled (eventCard.css says why), hung from the
+   page's left edge like everything under it. As wide as the column, the screen
+   (see --poster-room; 0.8 turns the height left over into a 4:5 width) and
+   520px allow — it only ever scales, it is never cropped further. --poster-min
+   is for a window too short for any of that: the poster stays readable and the
+   title waits a scroll away. The max-width is the backstop: a width that leans
+   on var() can't fall back to an earlier line, so if a browser can't work it
+   out the poster is the column's width, still never more than 520px. */
+.sn-detail-img, .sn-skel-poster {
+  max-width: 520px;
+  width: min(100%, 520px, max(var(--poster-min), (var(--screen) - var(--poster-room) - var(--dots, 0px)) * 0.8));
+}
+.sn-detail-img.is-many { --dots: 22px; }   /* the carousel's dots stand under its photo */
 .sn-detail-img img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: cover; background: var(--paper-2); }
+/* a hairline, so a pale poster keeps its edge on limewash; nothing else is drawn on it */
+.sn-detail-img > img, .sn-detail-img .evc-track { outline: 1px solid var(--line); outline-offset: -1px; }
+.sn-detail-img + .sn-detail-head { margin-top: var(--under); }
 .sn-prose { margin-top: clamp(32px, 5vh, 48px); max-width: 68ch; }
 .sn-prose p { font-family: var(--serif); font-size: var(--fs-read); line-height: 1.6; color: var(--ink-soft); margin-bottom: 1em; white-space: pre-line; }
 
@@ -962,7 +997,17 @@ button.sn-cal-day { cursor: pointer;  }
 .sn-skel-head { padding: 12px 0 4px; }
 .sn-skel-facts { max-width: 640px; margin: 16px 0 24px; border-top: 1px solid var(--line-soft); }
 .sn-skel-facts > div { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 16px; padding: 16px 0 4px; border-bottom: 1px solid var(--line-soft); }
-.sn-skel-img { width: 100%; height: clamp(200px, 40vh, 420px); margin: 16px 0; }
+/* the event page's loading shape: the back link, the poster, then the title and the facts */
+.sn-skel-back { display: flex; align-items: center; height: 44px; margin-bottom: 16px; }
+.sn-skel-back .sn-skel { margin: 0; }
+.sn-skel-poster { aspect-ratio: 4 / 5; margin: 0 0 var(--under); }
+.sn-skeleton.sn-skel-detail .sn-skel-head { padding-top: 0; }
+.sn-skel-panel { display: none; }
+@media (min-width: 861px) {
+  .sn-skeleton.sn-skel-detail { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(320px, 1fr); column-gap: clamp(36px, 6vw, 112px); align-items: start; }
+  .sn-skeleton.sn-skel-detail .sn-skel-page { max-width: none; }
+  .sn-skel-panel { display: block; height: 320px; margin-top: 60px; border: 1px solid var(--line); }
+}
 .sn-skel-cover { width: 100%; max-width: 100%; aspect-ratio: 3 / 1; min-height: 140px; margin: 0; }
 .sn-skel-avatar { width: clamp(96px, 9vw, 136px); aspect-ratio: 1; border-radius: 50%; margin-top: calc(clamp(96px, 9vw, 136px) / -2); margin-left: clamp(16px, 2.4vw, 32px); border: 4px solid var(--paper); }
 .sn-skel-field { height: 48px; margin-bottom: 24px; }
@@ -1128,6 +1173,8 @@ button.sn-cal-day { cursor: pointer;  }
   .sn-cal-day { min-height: 96px; padding: 8px; }
   .sn-cal-item { -webkit-line-clamp: 1; }
   .sn-detail { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+  /* the pinned Reserve bar takes its share of the first screen; a short window keeps a poster worth looking at */
+  .sn-detail.has-poster, .sn-skeleton.sn-skel-detail { --bar: calc(73px + env(safe-area-inset-bottom, 0px)); --poster-min: 260px; }
   .sn-org-page { display: block; }
   .sn-org-coming { position: static; margin-top: clamp(32px, 5vh, 48px); }
   .sn-org-cover ~ .sn-org-coming { margin-top: clamp(32px, 5vh, 48px); }
@@ -1250,11 +1297,18 @@ button.sn-cal-day { cursor: pointer;  }
 
   /* one gathering */
   .sn-detail { padding-top: clamp(92px, 14vh, 120px); }
+  /* The poster starts close under the header (as the profile's cover does), so
+     on a short phone the title's first line still shows over the Reserve bar:
+     header and space 64, back link 44 + 8, gap 16, kind tag and its gap 32. */
+  .sn-detail.has-poster, .sn-skeleton.sn-skel-detail {
+    --pad-top: calc(56px + 8px); --under: 16px; --poster-min: 240px;
+    --poster-room: calc(var(--pad-top) + 52px + var(--under) + 32px + var(--fs-display) * 1.02 + 12px + var(--bar));
+  }
+  .sn-detail.has-poster .sn-back, .sn-skeleton.sn-skel-detail .sn-skel-back { margin-bottom: 8px; }
   .sn-detail-title { margin-top: 8px; }
   .sn-facts.sn-glance { margin-top: 20px; }
   .sn-facts.sn-glance > div { grid-template-columns: 76px minmax(0, 1fr); gap: 12px; padding: 12px 0; }
   .sn-detail-about { margin-top: 36px; }
-  .sn-detail-img { margin-top: 24px; }
   .sn-panel { margin-top: 24px; padding: 20px 20px 24px; margin-left: calc(-1 * var(--gutter) + 2px); margin-right: calc(-1 * var(--gutter) + 2px); }
   .sn-facts > div { grid-template-columns: 72px minmax(0, 1fr); }
   .sn-submit, .sn-done .btn, .sn-closed .btn { width: 100%; justify-content: center; }
