@@ -1360,3 +1360,46 @@ button.sn-cal-day { cursor: pointer;  }
 .sn-pay-breakdown { flex-basis: 100%; font-size: 0.875rem; color: var(--ink-mute); }
 /* The updated facilitator agreement, on an organiser's dashboard (agreementGate.js), styled as .sn-nudge with the forest edge of a notice */
 .sn-agree-note { border-left: 2px solid var(--forest); }
+
+/* ── Price options (POS 20261218000000) ──────────────────────────────────────
+   The panel lists every price; the form takes a count of each with − / +.
+   The editor's rows: name, price, how many places it counts as. */
+.sn-panel-opts { list-style: none; margin: 0; padding: 0; width: 100%; display: grid; gap: 8px; }
+.sn-panel-opts li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--line-soft); }
+.sn-panel-opt { font-family: var(--ui); font-size: var(--fs-ui); display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.sn-panel-opt-note { font-size: var(--fs-sm); color: var(--ink-mute); }
+.sn-panel-opts .sn-price { font-size: var(--fs-read); white-space: nowrap; }
+
+fieldset.sn-pick { border: 0; margin: 0; padding: 0; }
+fieldset.sn-pick:focus { outline: none; }
+fieldset.sn-pick:focus-visible { outline: 2px solid var(--forest); outline-offset: 4px; }
+.sn-pick legend { padding: 0; margin-bottom: 8px; }
+.sn-pick-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; border-top: 1px solid var(--line); }
+.sn-pick-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.sn-pick-name { font-family: var(--ui); font-size: var(--fs-ui); color: var(--ink); display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.sn-pick-sub { font-size: var(--fs-sm); color: var(--ink-mute); }
+.sn-stepper { display: inline-flex; align-items: center; flex: none; }
+.sn-step {
+  width: 44px; height: 44px; display: inline-grid; place-items: center;
+  font-family: var(--ui); font-size: var(--fs-ui); line-height: 1; color: var(--forest);
+  background: #fffdf8; border: 1px solid var(--line); border-radius: 0; cursor: pointer;
+}
+.sn-step:hover:not(:disabled) { border-color: var(--forest); }
+.sn-step:focus-visible { outline: 2px solid var(--forest); outline-offset: 2px; }
+.sn-step:disabled { color: var(--ink-mute); background: transparent; cursor: default; }
+.sn-step-n { min-width: 36px; text-align: center; font-family: var(--ui); font-size: var(--fs-ui); font-variant-numeric: tabular-nums; }
+.sn-pick.has-error .sn-pick-list { border-color: #8a2a1f; }
+
+.sn-opts { border: 0; margin: 0; padding: 0; display: grid; gap: 16px; }
+.sn-opts legend { padding: 0; margin-bottom: 4px; }
+.sn-opt-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.2fr) auto; gap: 12px; align-items: start; }
+.sn-opt-row .sn-act { margin-top: 28px; }
+.sn-opts-acts { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; }
+@media (max-width: 600px) {
+  .sn-opt-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding-bottom: 16px; border-bottom: 1px solid var(--line-soft); }
+  .sn-opt-row > :first-child { grid-column: 1 / -1; }
+  .sn-opt-row .sn-act { margin-top: 0; grid-column: 1 / -1; justify-self: start; }
+}
+
+/* the organiser's guest list: what each guest took, under their count of places */
+.sn-guest-tickets { display: block; font-family: var(--ui); font-size: var(--fs-sm); color: var(--ink-mute); }

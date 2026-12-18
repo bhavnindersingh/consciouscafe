@@ -76,13 +76,15 @@ export async function listHostGatherings(hostId) {
  * invalid / not_found / closed / too_many / already_booked / full
  * (see rsvpErrorMessage in utils/sanctuary.js).
  */
-export async function reservePlaces({ offeringId, name, phone, email, seats }) {
+export async function reservePlaces({ offeringId, name, phone, email, seats, tickets }) {
   const rows = unwrap(await supabase.rpc('sanctuary_rsvp', {
     p_offering_id: offeringId,
     p_name: name,
     p_phone: phone,
     p_email: email || null,
     p_seats: seats,
+    // price options: the ids and counts; the database prices them and counts the places (POS 20261218000000)
+    ...(tickets ? { p_tickets: tickets } : {}),
   })) || [];
   return rows[0] || null;
 }
@@ -202,6 +204,10 @@ export async function getMyGathering(id) {
  * editor can say so. Nothing is ever written somewhere else instead.
  */
 const withoutGallery = ({ gallery_paths: _left, ...row }) => row;
+
+/** Said when the database can't hold price options yet: nothing is saved with one price instead. */
+export const PRICE_OPTIONS_NOT_READY = 'Price options can’t be saved just yet. Use one price for now, or try again later.';
+const optionsRefused = (e) => missingColumn(e) && /price_options/.test(e?.message || '');
 const hasGallery = (row) => Array.isArray(row.gallery_paths) && row.gallery_paths.length > 0;
 
 /** Insert (no id) or update. `row` uses DB column names — see validateOffering(). */
@@ -210,6 +216,7 @@ export async function saveGathering(hostId, row, id = null, { onPhotosLeftOut } 
     ? supabase.from('sanctuary_offerings').update(r).eq('id', id)
     : supabase.from('sanctuary_offerings').insert({ ...r, host_id: hostId })).select('*').single();
   const first = await write(row);
+  if (first.error && optionsRefused(first.error)) throw new Error(PRICE_OPTIONS_NOT_READY);
   if (first.error && 'gallery_paths' in row && missingColumn(first.error)) {
     const saved = unwrap(await write(withoutGallery(row)));
     if (hasGallery(row)) onPhotosLeftOut?.();
@@ -223,6 +230,7 @@ export async function createSeries(hostId, rows, { onPhotosLeftOut } = {}) {
   const write = (list) => supabase.from('sanctuary_offerings')
     .insert(list.map((r) => ({ ...r, host_id: hostId }))).select('id');
   const first = await write(rows);
+  if (first.error && optionsRefused(first.error)) throw new Error(PRICE_OPTIONS_NOT_READY);
   if (first.error && rows.some((r) => 'gallery_paths' in r) && missingColumn(first.error)) {
     const saved = unwrap(await write(rows.map(withoutGallery))) || [];
     if (rows.some(hasGallery)) onPhotosLeftOut?.();
@@ -255,9 +263,13 @@ export async function updateSeries(seriesId, fromIso, value, startTime, minutes,
   };
   const first = await supabase.rpc('sanctuary_update_series', {
     ...args, p_gallery_paths: value.gallery_paths || [], p_set_gallery: true,
+    // every later date takes the same price options (or none) — POS 20261218000000
+    p_price_options: value.price_options ?? null, p_set_price_options: true,
   });
   // before 20261201000000 the function has no photo arguments: the dates keep their cover
   if (first.error && missingFunction(first.error)) {
+    // never saved without its options: the dates would go on at one price
+    if (value.price_options) throw new Error(PRICE_OPTIONS_NOT_READY);
     const n = unwrap(await supabase.rpc('sanctuary_update_series', args));
     if (hasGallery(value)) onPhotosLeftOut?.();
     return n;

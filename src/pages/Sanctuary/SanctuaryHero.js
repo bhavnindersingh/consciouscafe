@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { getGumletUrl } from '../../utils/gumlet';
 import { imageUrl } from '../../services/sanctuaryService';
 import { SANCTUARY_HERO_BRAND, SANCTUARY_HERO_EVENTS, SANCTUARY_HERO_EVENT_SECONDS } from '../../data/sanctuaryHero';
-import { formatWhen, priceLabel, isFree, isFull, kindLabel, elsewhere } from '../../utils/sanctuary';
+import { formatWhen, priceFrom, isFull, kindLabel, elsewhere } from '../../utils/sanctuary';
 
 const prefersStill = () => typeof window !== 'undefined'
   && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
@@ -61,7 +61,7 @@ function EventSlide({ o, first, onSeeWhatsOn }) {
           {formatWhen(o.starts_at, o.ends_at)}
           {o.more ? ` · and ${o.more} more ${o.more === 1 ? 'date' : 'dates'}` : ''}
           <br />
-          {[place || 'At the Sanctuary', o.host_name && `with ${o.host_name}`, isFree(o.price_inr) ? 'Free' : priceLabel(o.price_inr)].filter(Boolean).join(' · ')}
+          {[place || 'At the Sanctuary', o.host_name && `with ${o.host_name}`, priceFrom(o)].filter(Boolean).join(' · ')}
         </p>
         <div className="sn-hero-cta">
           <Link className="btn on-dark" to={`/sanctuary/${o.id}`}>{full ? 'See details' : 'Reserve a place'}</Link>

@@ -7,6 +7,7 @@ import { LIMITS } from '../../constants/sanctuary';
 import {
   formatWhen, formatDay, formatTimes, priceLabel, isFree, isFull, seatsLabel, rsvpState, validateRsvp,
   rsvpErrorMessage, googleCalendarUrl, isUuid, kindLabel, repeatLabel, weekdaysOf, inHouse, mapsUrl, eventPhotos, whenParts,
+  priceOptionsOf, priceFrom, optionPlacesNote, ticketLines, ticketSeats, ticketsSummary,
 } from '../../utils/sanctuary';
 import { KindTag, Field, GatheringVideo, PinnedBar, scrollToEl, PageSkeleton, useFieldErrors } from './parts';
 import { PhotoCarousel } from './EventCard';
@@ -65,7 +66,14 @@ export const googleReturn = {
  */
 function RsvpForm({ gathering, onDone, ask, panel, pay }) {
   const maxSeats = gathering.capacity == null ? LIMITS.seatsPerRsvp : Math.min(LIMITS.seatsPerRsvp, gathering.seats_left);
-  const [form, setForm] = useState({ name: '', phone: '', email: '', seats: 1 });
+  // price options (POS 20261218000000): a count of each instead of one number of places
+  const options = priceOptionsOf(gathering);
+  const cap = Math.max(1, Math.min(LIMITS.seatsPerRsvp, maxSeats));
+  const [form, setForm] = useState(() => {
+    // one of the first option that fits what's left, as one place is the plain form's start
+    const fits = options.find((o) => Number(o.places) <= cap);
+    return { name: '', phone: '', email: '', seats: 1, counts: fits ? { [fits.id]: 1 } : {} };
+  });
   // Signed in: the account's email, fixed, so the place shows under Your
   // account, and its name; both go again on sign-out. (The booking also
   // carries their user_id — sanctuary_rsvp() reads it from the session.)
@@ -79,15 +87,23 @@ function RsvpForm({ gathering, onDone, ask, panel, pay }) {
   // blur-first: a field is checked when it's left, and its error goes as soon as it's edited
   const { errors, blur, clear, all } = useFieldErrors((f) => {
     // signed in, the account's email is the one (there's no field to fill)
-    const checked = validateRsvp(accountEmail ? { ...f, email: accountEmail } : f, maxSeats);
+    const checked = validateRsvp(accountEmail ? { ...f, email: accountEmail } : f, maxSeats, options);
     // paying online: the email is where the confirmation and receipt go
     if (pay && checked.errors.email && !String(f.email || '').trim()) {
       checked.errors.email = 'Your email, so we can send your confirmation and receipt.';
     }
     return checked;
   }, form);
-  const totals = pay ? paidTotals(gathering.price_inr, form.seats, pay.tax_rate) : null;
+  const lines = options.length ? ticketLines(options, form.counts) : null;
+  const taken = lines ? ticketSeats(lines) : 0;
+  const totals = pay ? paidTotals(gathering.price_inr, form.seats, pay.tax_rate, lines) : null;
+  // paid at the venue, a booking of options still has a total worth knowing
+  const venueTotal = !pay && lines && lines.length ? paidTotals(0, 0, 0, lines).basePaise : null;
   const set = (k) => (e) => { setForm((f) => ({ ...f, [k]: e.target.value })); clear(k); };
+  const step = (id, by) => () => {
+    setForm((f) => ({ ...f, counts: { ...f.counts, [id]: Math.max(0, (f.counts[id] || 0) + by) } }));
+    clear('seats');
+  };
 
   const formRef = useRef(form);
   formRef.current = form;
@@ -123,7 +139,7 @@ function RsvpForm({ gathering, onDone, ask, panel, pay }) {
     }
     try {
       const res = await reservePlaces({ offeringId: gathering.id, ...value });
-      onDone({ ...value, seatsLeft: res?.seats_left ?? null });
+      onDone({ ...value, lines, seatsLeft: res?.seats_left ?? null });
     } catch (err) {
       setFailure(rsvpErrorMessage(err));
     } finally {
@@ -153,24 +169,62 @@ function RsvpForm({ gathering, onDone, ask, panel, pay }) {
           <input id="sn-r-email" onBlur={blur('email')} type="email" autoComplete="email" value={form.email} onChange={set('email')} maxLength={LIMITS.emailMax} />
         </Field>
       )}
-      <Field label="Places" error={errors.seats} htmlFor="sn-r-seats">
-        <select id="sn-r-seats" value={form.seats} onChange={set('seats')} onBlur={blur('seats')}>
-          {Array.from({ length: Math.max(1, maxSeats) }, (_, i) => i + 1).map((n) => (
-            <option key={n} value={n}>{n} {n === 1 ? 'place' : 'places'}</option>
-          ))}
-        </select>
-      </Field>
+      {options.length ? (
+        // a count of each option; + stops where the booking or the places left would run out
+        <fieldset className={`sn-field sn-pick${errors.seats ? ' has-error' : ''}`} id="sn-r-seats" tabIndex={-1}>
+          <legend className="sn-label">Places</legend>
+          <ul className="sn-pick-list">
+            {options.map((o) => {
+              const n = form.counts[o.id] || 0;
+              const note = optionPlacesNote(o.places);
+              return (
+                <li key={o.id} className="sn-pick-row">
+                  <span className="sn-pick-name">
+                    {o.label}
+                    <span className="sn-pick-sub">{priceLabel(o.price_inr)}{note ? ` · ${note}` : ''}</span>
+                  </span>
+                  <span className="sn-stepper">
+                    <button type="button" className="sn-step" onClick={step(o.id, -1)} disabled={n === 0} aria-label={`One fewer: ${o.label}`}>−</button>
+                    <span className="sn-step-n" aria-live="polite">{n}<span className="sr-only"> {o.label}</span></span>
+                    <button type="button" className="sn-step" onClick={step(o.id, 1)} disabled={taken + Number(o.places) > cap} aria-label={`One more: ${o.label}`}>+</button>
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+          {errors.seats ? <span className="sn-err" role="alert">{errors.seats}</span> : (
+            <span className="sn-hint">
+              {!options.some((o) => Number(o.places) <= cap)
+                ? 'Not enough places are left for any of these. Message us on WhatsApp to hear if one opens up.'
+                : `${taken} ${taken === 1 ? 'place' : 'places'}${cap < LIMITS.seatsPerRsvp ? `, ${cap} left` : `, up to ${cap} in one booking`}.`}
+            </span>
+          )}
+        </fieldset>
+      ) : (
+        <Field label="Places" error={errors.seats} htmlFor="sn-r-seats">
+          <select id="sn-r-seats" value={form.seats} onChange={set('seats')} onBlur={blur('seats')}>
+            {Array.from({ length: Math.max(1, maxSeats) }, (_, i) => i + 1).map((n) => (
+              <option key={n} value={n}>{n} {n === 1 ? 'place' : 'places'}</option>
+            ))}
+          </select>
+        </Field>
+      )}
       {totals && (
         <p className="sn-pay-total" aria-live="polite">
           <span>To pay</span> <strong>{rupees(totals.totalPaise)}</strong>
-          <span className="sn-pay-breakdown">{totalBreakdown(gathering.price_inr, form.seats, pay.tax_rate)}</span>
+          <span className="sn-pay-breakdown">{totalBreakdown(gathering.price_inr, form.seats, pay.tax_rate, lines)}</span>
+        </p>
+      )}
+      {venueTotal > 0 && (
+        <p className="sn-pay-total" aria-live="polite">
+          <span>To pay at the venue</span> <strong>{rupees(venueTotal)}</strong>
         </p>
       )}
       {failure && <p className="sn-failure" role="alert">{failure}</p>}
       <button type="submit" className="btn forest sn-submit" disabled={busy}>
         {pay
           ? (busy ? 'Opening payment…' : `Pay ${rupees(totals.totalPaise)} and reserve`)
-          : (busy ? 'Reserving…' : 'Reserve my place')}
+          : (busy ? 'Reserving…' : taken > 1 || Number(form.seats) > 1 ? 'Reserve my places' : 'Reserve my place')}
       </button>
       {pay && (
         <p className="sn-fine">You pay on Razorpay’s secure page. Your places are held for {pay.hold_minutes || 10} minutes while you pay. If the event is cancelled, you get a full refund.</p>
@@ -191,7 +245,7 @@ function ReserveBar({ g, target, onReserve }) {
       {(away) => (
         <>
           <div className="sn-reserve-bar-info">
-            <span className="sn-price">{isFree(g.price_inr) ? 'Free' : priceLabel(g.price_inr)}</span>
+            <span className="sn-price">{priceFrom(g)}</span>
             <span className="sn-seats">{seatsLabel(g.seats_left, g.capacity)}</span>
           </div>
           <button type="button" className="btn forest" onClick={onReserve} tabIndex={away ? -1 : undefined}>Reserve</button>
@@ -313,6 +367,7 @@ const GatheringPage = () => {
   const when = formatWhen(g.starts_at, g.ends_at);
   const w = whenParts(g.starts_at, g.ends_at);
   const free = isFree(g.price_inr);
+  const options = priceOptionsOf(g);
   const pay = paysOnline(g, payState) ? payState : null;
   const kind = kindLabel(g.kind).toLowerCase() || 'event';
   // A weekly class is known as one from the start (series_id), so its row is drawn
@@ -356,7 +411,15 @@ const GatheringPage = () => {
             ...(photos.length ? { image: photos.map(imageUrl) } : {}),
             ...(g.description ? { description: g.description } : {}),
             ...(g.host_name ? { organizer: { '@type': 'Person', name: g.host_name } } : {}),
-            offers: {
+            offers: options.length ? {
+              '@type': 'AggregateOffer',
+              lowPrice: Math.min(...options.map((o) => Number(o.price_inr))),
+              highPrice: Math.max(...options.map((o) => Number(o.price_inr))),
+              offerCount: options.length,
+              priceCurrency: 'INR',
+              availability: state === 'full' ? 'https://schema.org/SoldOut' : 'https://schema.org/InStock',
+              url: pageUrl,
+            } : {
               '@type': 'Offer',
               price: free ? 0 : Number(g.price_inr),
               priceCurrency: 'INR',
@@ -460,7 +523,7 @@ const GatheringPage = () => {
             <div className="is-narrow">
               <dt>Price</dt>
               <dd className="sn-detail-price">
-                <span className="sn-glance-main">{free ? 'Free' : priceLabel(g.price_inr)}</span>
+                <span className="sn-glance-main">{priceFrom(g)}</span>
                 {!free && <span className="sn-glance-sub">{perPersonNote(g, payState)}</span>}
               </dd>
             </div>
@@ -500,7 +563,20 @@ const GatheringPage = () => {
           {/* what is being booked, for whoever reaches the form without the header in view */}
           <p className="sn-panel-when">{when}</p>
           <div className="sn-panel-price">
-            <span className="sn-price">{free ? 'Free' : priceLabel(g.price_inr)}</span>
+            {options.length ? (
+              // every price, so the choice is plain before the form asks for it
+              <ul className="sn-panel-opts" aria-label="Prices">
+                {options.map((o) => (
+                  <li key={o.id}>
+                    <span className="sn-panel-opt">
+                      {o.label}
+                      {optionPlacesNote(o.places) && <span className="sn-panel-opt-note">{optionPlacesNote(o.places)}</span>}
+                    </span>
+                    <span className="sn-price">{priceLabel(o.price_inr)}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : <span className="sn-price">{free ? 'Free' : priceLabel(g.price_inr)}</span>}
             {!free && <span className="sn-panel-per">{perPersonNote(g, payState)}</span>}
           </div>
           {booking && (
@@ -520,7 +596,10 @@ const GatheringPage = () => {
             {done ? (
               <div className="sn-done" role="status">
                 <p className="sn-done-h">You’re in, {done.name.split(' ')[0]}.</p>
-                <p>{done.seats} {done.seats === 1 ? 'place is' : 'places are'} held for you: {when}.</p>
+                <p>
+                  {done.seats} {done.seats === 1 ? 'place is' : 'places are'} held for you
+                  {ticketsSummary(done.lines) ? ` (${ticketsSummary(done.lines)})` : ''}: {when}.
+                </p>
                 <a className="btn" href={googleCalendarUrl(g, pageUrl)} target="_blank" rel="noopener noreferrer">Add to Google Calendar</a>
                 {/* where the details go, and how to find the booking again — signed in, it's already there */}
                 {done.email && (

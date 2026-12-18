@@ -5,7 +5,7 @@ import { paymentStatus } from '../../services/sanctuaryPayService';
 import { CAFE_PHONE, CAFE_PHONE_TEL, CAFE_WHATSAPP_URL, STATUS_POLL_MS } from '../../constants/wellness';
 import { keepPolling } from '../../utils/wellness';
 import { payOrderFromReturn, payStateCopy, PAY_STATES, rupees } from '../../utils/sanctuaryPay';
-import { formatLongDay, formatClock } from '../../utils/sanctuary';
+import { formatLongDay, formatClock, ticketsSummary } from '../../utils/sanctuary';
 import { Reveal, Spinner } from './parts';
 import './sanctuary.css';
 import '../Wellness/wellness.css';
@@ -71,7 +71,13 @@ const PaidPage = () => {
               <dl className="sn-facts">
                 <div><dt>Event</dt><dd>{info.title}</dd></div>
                 <div><dt>When</dt><dd>{formatLongDay(info.startsAt)}, {formatClock(info.startsAt)}</dd></div>
-                <div><dt>Places</dt><dd>{info.seats} {info.seats === 1 ? 'place' : 'places'}</dd></div>
+                <div>
+                  <dt>Places</dt>
+                  <dd>
+                    {info.seats} {info.seats === 1 ? 'place' : 'places'}
+                    {ticketsSummary(info.tickets) ? ` (${ticketsSummary(info.tickets)})` : ''}
+                  </dd>
+                </div>
                 {Number.isFinite(info.amountPaise) && (
                   <div>
                     <dt>{view === 'refund' ? 'Refund' : view === 'confirmed' ? 'Paid' : 'Amount'}</dt>

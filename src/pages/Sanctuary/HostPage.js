@@ -16,7 +16,7 @@ import {
   withWhere, looksLikeSanctuary, roomWindow, roomClashes, busyLabel, roomTakenMessage, isoToIstParts, inHouse,
   profileGaps, listWords, hostEventState, hostStateCounts, HOST_STATE_ORDER, seriesChange,
   formPhotos, withPhotos, movePhoto, coverPhoto, hasCover, eventPhotos, reviewSoon, seriesMaxUntil, datesByMonth,
-  organiserPhoneError, phoneRefused,
+  organiserPhoneError, phoneRefused, newOptionId, withOptions, ticketsSummary,
 } from '../../utils/sanctuary';
 import {
   DateTile, KindTag, Field, Spinner, GatheringVideo, useKeyboardOpen,
@@ -839,14 +839,15 @@ const ERROR_OF = {
   kind: 'kind', title: 'title', description: 'description', startDate: 'start', startTime: 'start',
   endDate: 'end', endTime: 'end', where: 'location', location: 'location', price: 'price', capacity: 'capacity',
   repeat: 'repeat', weekdays: 'repeat', untilDate: 'repeat',
-  videoMode: 'video', videoUrl: 'video', videoPath: 'video', imagePaths: 'photos',
+  videoMode: 'video', videoUrl: 'video', videoPath: 'video', imagePaths: 'photos', priceOptions: 'options',
 };
 
 // Fields that move the wanted time — changing one clears a "the Sanctuary is taken" error.
 const ROOM_FIELDS = new Set(['where', 'startDate', 'startTime', 'endDate', 'endTime', 'repeat', 'weekdays', 'untilDate']);
 
 // The order the form reads in, so a failed save lands on the first problem.
-const ERROR_ORDER = ['kind', 'title', 'location', 'start', 'end', 'repeat', 'room', 'price', 'capacity', 'description', 'photos', 'video'];
+// 'options' stands for the price option rows: their own errors are opt-<row>-<field> (validateOffering).
+const ERROR_ORDER = ['kind', 'title', 'location', 'start', 'end', 'repeat', 'room', 'price', 'options', 'capacity', 'description', 'photos', 'video'];
 
 /** A busy slot on the day being looked at: '7 to 9 pm', or the whole span when it runs over days. */
 const slotLabel = (b) => (isoToIstParts(b.starts_at).date === isoToIstParts(b.ends_at).date
@@ -1110,7 +1111,7 @@ function Editor({ userId, hostName, place = '' }) {
       const kept = JSON.parse(localStorage.getItem(draftKey) || 'null');
       if (kept && JSON.stringify(kept) !== initial.current) {
         // a draft kept by an older version may lack newer fields: lay it over the defaults
-        setForm({ ...emptyOfferingForm(), ...NO_REPEAT, ...withPhotos(withWhere(kept)) }); setRestored(true);
+        setForm({ ...emptyOfferingForm(), ...NO_REPEAT, ...withOptions(withPhotos(withWhere(kept))) }); setRestored(true);
         if (kept.endDate) setMultiDay(true);
       }
     } catch { /* a broken draft is ignored */ }
@@ -1181,6 +1182,54 @@ function Editor({ userId, hostName, place = '' }) {
   };
   const set = (k) => (e) => update({ [k]: e.target.value });
 
+  // ── Price options: rows of { id, label, price, places }; [] is one price ──
+  const dropOptionErrors = () => setErrors((e) => {
+    const keys = Object.keys(e).filter((k) => k.startsWith('opt-') || k === 'options');
+    if (!keys.length) return e;
+    const next = { ...e };
+    keys.forEach((k) => delete next[k]);
+    return next;
+  });
+  const focusSoon = (id) => requestAnimationFrame(() => document.getElementById(id)?.focus());
+  /** One field of one row typed into: its own error and the group's go. */
+  const setOpt = (i, k) => (e) => {
+    const v = e.target.value;
+    setForm((f) => ({ ...f, priceOptions: f.priceOptions.map((o, j) => (j === i ? { ...o, [k]: v } : o)) }));
+    setErrors((er) => {
+      const key = `opt-${i}-${k}`;
+      if (!er[key] && !er.options) return er;
+      const next = { ...er };
+      delete next[key]; delete next.options;
+      return next;
+    });
+  };
+  /** One price → two rows: the price as typed carries over to the first. */
+  const startOptions = () => {
+    update({ priceOptions: [
+      { id: newOptionId(), label: '', price: form.price, places: '1' },
+      { id: newOptionId(), label: '', price: '', places: '1' },
+    ] });
+    dropOptionErrors();
+    focusSoon('sn-e-opt-0-label');
+  };
+  const addOption = () => {
+    const i = form.priceOptions.length;
+    update({ priceOptions: [...form.priceOptions, { id: newOptionId(), label: '', price: '', places: '1' }] });
+    focusSoon(`sn-e-opt-${i}-label`);
+  };
+  /** Down to one row, it's one price again: that row's price. */
+  const removeOption = (i) => () => {
+    const rest = form.priceOptions.filter((_, j) => j !== i);
+    dropOptionErrors();
+    if (rest.length < 2) {
+      update({ priceOptions: [], price: rest[0]?.price ?? form.price });
+      focusSoon('sn-e-price');
+    } else {
+      update({ priceOptions: rest });
+      focusSoon(`sn-e-opt-${Math.min(i, rest.length - 1)}-label`);
+    }
+  };
+
   const isPublished = original?.status === 'published';
   const inSeries = Boolean(gid && original?.series_id);
   const following = inSeries && scope === 'following';
@@ -1192,7 +1241,10 @@ function Editor({ userId, hostName, place = '' }) {
     : [original];
   const priceLocked = Boolean(booked) && savedRows.some((o) => (booked.seats[o.id] || 0) > 0);
   const lockedPrice = original ? offeringToForm(original).price : '';
-  const atPrice = priceLocked ? { ...form, price: lockedPrice } : form;
+  // the price options hold with the price (the database's price_locked covers both)
+  const lockedOptions = original ? offeringToForm(original).priceOptions : [];
+  const atPrice = priceLocked ? { ...form, price: lockedPrice, priceOptions: lockedOptions } : form;
+  const shownOptions = (priceLocked ? lockedOptions : form.priceOptions) || [];
   const weekly = !gid && form.repeat === 'weekly';
   const repeatCheck = weekly ? validateRepeat(form) : null;
   const seriesOk = Boolean(repeatCheck && !repeatCheck.errors.repeat);
@@ -1385,11 +1437,19 @@ function Editor({ userId, hostName, place = '' }) {
 
   /** Bring the first field that needs attention into view and put the cursor in it. */
   const goToError = (errs) => {
-    const key = ERROR_ORDER.find((k) => errs[k]);
+    // the first price option field with an error stands where 'options' is in the order
+    const optKey = Object.keys(errs).find((k) => k.startsWith('opt-'));
+    const key = ERROR_ORDER.flatMap((k) => (k === 'options' && optKey ? ['options', optKey] : [k])).find((k) => errs[k]);
+    if (key && key.startsWith('opt-')) {
+      const el = document.getElementById(`sn-e-${key}`);
+      if (el) { el.scrollIntoView({ block: 'center' }); el.focus({ preventScroll: true }); }
+      return;
+    }
     const id = {
       kind: 'sn-e-kind-event', title: 'sn-e-title', start: 'sn-e-date', end: 'sn-e-end', room: 'sn-e-date',
       repeat: form.weekdays.length ? 'sn-e-until' : 'sn-e-day-1', location: form.where === 'outside' ? 'sn-e-loc' : 'sn-e-where-sanctuary', price: 'sn-e-price',
       capacity: 'sn-e-cap', description: 'sn-e-desc', photos: 'sn-e-photos', video: 'sn-e-video',
+      options: form.priceOptions?.length ? 'sn-e-opt-0-label' : 'sn-e-opt-add',
     }[key];
     const el = id && document.getElementById(id);
     if (!el) return;
@@ -1408,7 +1468,10 @@ function Editor({ userId, hostName, place = '' }) {
     const needCover = status === 'in_review' || isPublished || original?.status === 'in_review';
     const { errors: errs, value: row0 } = validateOffering(atPrice, { needCover });
     // locked: the price exactly as saved (a 0 the form would read as free stays 0, not null)
-    if (priceLocked) row0.price_inr = original.price_inr ?? null;
+    if (priceLocked) {
+      row0.price_inr = original.price_inr ?? null;
+      row0.price_options = original.price_options ?? null;
+    }
     const rep = weekly ? validateRepeat(form) : { errors: {}, dates: [] };
     Object.assign(errs, rep.errors);
     if (laterCheck) Object.assign(errs, laterCheck.errors);
@@ -1717,7 +1780,50 @@ function Editor({ userId, hostName, place = '' }) {
           </Step>
 
           <Step title="Price and places">
+            {shownOptions.length > 0 && (
+              // price options (POS 20261218000000): each a name, a price and how many places it counts as
+              <fieldset className="sn-opts" id="sn-e-opts">
+                <legend className="sn-label">Prices</legend>
+                {shownOptions.map((o, i) => (
+                  <div className="sn-opt-row" key={o.id || i}>
+                    <Field label="Name" error={errors[`opt-${i}-label`]} htmlFor={`sn-e-opt-${i}-label`}>
+                      <input id={`sn-e-opt-${i}-label`} value={o.label} onChange={setOpt(i, 'label')} onBlur={blurCheck(`opt-${i}-label`)}
+                        maxLength={LIMITS.priceOptionLabelMax} disabled={priceLocked} autoComplete="off" />
+                    </Field>
+                    <Field label="Price" error={errors[`opt-${i}-price`]} htmlFor={`sn-e-opt-${i}-price`}>
+                      <span className="sn-money">
+                        <span aria-hidden="true">₹</span>
+                        <input id={`sn-e-opt-${i}-price`} type="number" min="1" step="1" inputMode="decimal" value={o.price}
+                          onChange={setOpt(i, 'price')} onBlur={blurCheck(`opt-${i}-price`)} disabled={priceLocked} />
+                      </span>
+                    </Field>
+                    <Field label="Counts as" error={errors[`opt-${i}-places`]} htmlFor={`sn-e-opt-${i}-places`}>
+                      <select id={`sn-e-opt-${i}-places`} value={o.places} onChange={setOpt(i, 'places')} onBlur={blurCheck(`opt-${i}-places`)} disabled={priceLocked}>
+                        {Array.from({ length: LIMITS.seatsPerRsvp }, (_, n) => n + 1).map((n) => (
+                          <option key={n} value={String(n)}>{n} {n === 1 ? 'place' : 'places'}</option>
+                        ))}
+                      </select>
+                    </Field>
+                    {!priceLocked && (
+                      <button type="button" className="sn-act" onClick={removeOption(i)} aria-label={`Remove ${String(o.label || '').trim() || `price ${i + 1}`}`}>Remove</button>
+                    )}
+                  </div>
+                ))}
+                {errors.options ? <span className="sn-err" role="alert">{errors.options}</span> : (
+                  <span className="sn-hint">
+                    {priceLocked ? HOST_ERROR_COPY.price_locked
+                      : `Guests choose how many of each, up to ${LIMITS.seatsPerRsvp} places in one booking${payState?.enabled ? `, and pay online when they reserve${Number(payState.tax_rate) > 0 ? `, with ${Number(payState.tax_rate)}% tax added` : ''}` : ', and pay at the venue'}. One that counts as 2 places takes 2 of the event’s places.`}
+                  </span>
+                )}
+                {!priceLocked && shownOptions.length < LIMITS.priceOptionsMax && (
+                  <div className="sn-opts-acts">
+                    <button type="button" className="sn-act" id="sn-e-opt-add" onClick={addOption}>Add another price</button>
+                  </div>
+                )}
+              </fieldset>
+            )}
             <div className="sn-grid2">
+              {!shownOptions.length && (
               <Field label={priceLocked ? 'Price per person' : 'Price per person (optional)'} error={errors.price} htmlFor="sn-e-price"
                 hint={priceLocked ? HOST_ERROR_COPY.price_locked
                   : payState?.enabled ? `Blank if it’s free. Guests pay online when they reserve${Number(payState.tax_rate) > 0 ? `, with ${Number(payState.tax_rate)}% tax added` : ''}.` : 'Blank if it’s free. Guests pay at the venue.'}>
@@ -1727,10 +1833,17 @@ function Editor({ userId, hostName, place = '' }) {
                     disabled={priceLocked} placeholder={priceLocked && !lockedPrice ? 'Free' : undefined} onChange={set('price')} onBlur={blurCheck('price')} />
                 </span>
               </Field>
+              )}
               <Field label="Places (optional)" error={errors.capacity} hint="Blank for no limit." htmlFor="sn-e-cap">
                 <input id="sn-e-cap" type="number" min="1" max={LIMITS.capacityMax} step="1" inputMode="numeric" value={form.capacity} onChange={set('capacity')} onBlur={blurCheck('capacity')} />
               </Field>
             </div>
+            {!shownOptions.length && !priceLocked && (
+              <div className="sn-opts-acts">
+                <button type="button" className="sn-act" id="sn-e-opt-add" onClick={startOptions}>Add price options</button>
+                <span className="sn-hint">Different prices for different guests, like Adult and Student, or a Couple that counts as 2 places.</span>
+              </div>
+            )}
           </Step>
 
           <Step title="In your words">
@@ -1998,7 +2111,11 @@ function Guests() {
                   <td data-label="Name">{r.name}</td>
                   <td data-label="Phone"><a href={`tel:${r.phone}`}>{r.phone}</a></td>
                   <td data-label="Email" className={r.email ? '' : 'is-blank'}>{r.email ? <a href={`mailto:${r.email}`}>{r.email}</a> : 'Not given'}</td>
-                  <td data-label="Places">{r.seats}<span className="sn-narrow"> {r.seats === 1 ? 'place' : 'places'}</span></td>
+                  <td data-label="Places">
+                    {r.seats}<span className="sn-narrow"> {r.seats === 1 ? 'place' : 'places'}</span>
+                    {/* the price options they took (POS 20261218000000) */}
+                    {ticketsSummary(r.tickets) && <span className="sn-guest-tickets">{ticketsSummary(r.tickets)}</span>}
+                  </td>
                   <td data-label="Reserved"><span className="sn-narrow">Reserved </span>{formatDay(r.created_at)}, {formatClock(r.created_at)}</td>
                   <td>
                     {r.status !== 'confirmed'

@@ -171,7 +171,11 @@ const sections = [
           and we take the payment on the organiser’s behalf. Free events are reserved without payment.
         </p>
         <ul>
-          <li>Prices are per person. 5% tax is added at checkout, and you see the total before you pay.</li>
+          <li>
+            Prices are per person, or per option where an event offers several (an option such as a
+            couple’s may count as more than one place). 5% tax is added at checkout, and you see the
+            total before you pay.
+          </li>
           <li>
             Your places are held for 10 minutes while you pay. If the payment does not go through,
             nothing is charged and the places are released.

@@ -9,6 +9,7 @@
  * what the guest is shown before paying, with the same rounding.
  */
 import { rupees } from './wellness';
+import { priceOptionsOf } from './sanctuary';
 
 export { rupees };
 
@@ -27,26 +28,32 @@ export function paysOnline(gathering, payState) {
   return !!(payState && payState.enabled === true && Number(gathering?.price_inr) > 0);
 }
 
-/** What the guest will pay: the same sums as sanctuary_event_hold(). */
-export function paidTotals(priceInr, seats, taxRate) {
-  const n = Math.max(1, Number(seats) || 1);
-  const basePaise = Math.round(Number(priceInr) * 100) * n;
+/**
+ * What the guest will pay: the same sums as sanctuary_event_hold(). With price
+ * options, `lines` ([{ price_inr, qty }], from ticketLines) set the base: each
+ * line rounded to paise, then the tax once on the whole.
+ */
+export function paidTotals(priceInr, seats, taxRate, lines = null) {
+  const basePaise = Array.isArray(lines)
+    ? lines.reduce((sum, l) => sum + Math.round(Number(l.price_inr) * 100) * (Math.floor(Number(l.qty)) || 0), 0)
+    : Math.round(Number(priceInr) * 100) * Math.max(1, Number(seats) || 1);
   const taxPaise = Math.round((basePaise * Number(taxRate || 0)) / 100);
   return { basePaise, taxPaise, totalPaise: basePaise + taxPaise };
 }
 
 /** "₹2,000 + ₹100 tax (5%)" */
-export function totalBreakdown(priceInr, seats, taxRate) {
-  const t = paidTotals(priceInr, seats, taxRate);
+export function totalBreakdown(priceInr, seats, taxRate, lines = null) {
+  const t = paidTotals(priceInr, seats, taxRate, lines);
   const rate = Number(taxRate || 0);
   return t.taxPaise > 0 ? `${rupees(t.basePaise)} + ${rupees(t.taxPaise)} tax (${rate}%)` : rupees(t.basePaise);
 }
 
-/** The price line under a paid event's price. */
+/** The price line under a paid event's price ('per person' only when there is one price). */
 export function perPersonNote(gathering, payState) {
-  if (!paysOnline(gathering, payState)) return 'per person, paid at the venue';
+  const per = priceOptionsOf(gathering).length ? '' : 'per person, ';
+  if (!paysOnline(gathering, payState)) return `${per}paid at the venue`;
   const rate = Number(payState.tax_rate || 0);
-  return rate > 0 ? `per person, plus ${rate}% tax, paid online when you reserve` : 'per person, paid online when you reserve';
+  return rate > 0 ? `${per}plus ${rate}% tax, paid online when you reserve` : `${per}paid online when you reserve`;
 }
 
 /** sanctuary-pay's refusal words, in the guest's words. */
@@ -59,6 +66,7 @@ export const PAY_ERROR_COPY = {
   too_many: 'This number has started several payments today. Message us if you need more places.',
   payments_off: 'Paying online has just been switched off. Reload the page to reserve.',
   free: 'This one is free. Reload the page to reserve.',
+  prices_changed: 'The prices for this one have just changed. Nothing was charged. Reload the page to see them.',
   payment_unavailable: 'We couldn’t open the payment page just now. Nothing was charged. Please try again in a minute, or message us on WhatsApp.',
 };
 

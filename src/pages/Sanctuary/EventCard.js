@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { imageUrl } from '../../services/sanctuaryService';
 import {
-  dateBlock, kindLabel, formatWhen, priceLabel, seatsLabel, isFull, elsewhere, eventPhotos, parseVideoLink,
+  dateBlock, kindLabel, formatWhen, priceFrom, seatsLabel, isFull, elsewhere, eventPhotos, parseVideoLink,
 } from '../../utils/sanctuary';
 import './eventCard.css';
 
@@ -195,7 +195,7 @@ export default function EventCard({
       <footer className="evc-foot">
         {/* what it costs, and under it how many places are left: two facts, two lines */}
         <div className="evc-cost">
-          <span className="evc-price">{priceLabel(o.price_inr)}</span>
+          <span className="evc-price">{priceFrom(o)}</span>
           <span className={`evc-seats${full ? ' is-full' : few ? ' is-few' : ''}`}>{seats || seatsLabel(o.seats_left, o.capacity)}</span>
         </div>
         {/* the card's link is its title; this is where the eye looks for the way in */}

@@ -223,21 +223,34 @@ export const RSVP_EMAIL_NEEDED = 'Your email, so we can send your confirmation a
  * reminder go to the email. (A signed-in visitor's account email counts: the
  * form passes it in as `email`.)
  */
-export function validateRsvp(form, maxSeats = LIMITS.seatsPerRsvp) {
+export function validateRsvp(form, maxSeats = LIMITS.seatsPerRsvp, options = null) {
   const errors = {};
   const name = String(form.name || '').trim();
   const email = String(form.email || '').trim();
-  const seats = Number(form.seats);
+  // with price options the places are what the chosen options count as (form.counts: { id: n })
+  const lines = options && options.length ? ticketLines(options, form.counts) : null;
+  const seats = lines ? ticketSeats(lines) : Number(form.seats);
   if (!name) errors.name = 'Your name, please.';
   else if (name.length > LIMITS.nameMax) errors.name = 'A shorter name, please.';
   if (!normalisePhone(form.phone)) errors.phone = 'A phone number we can reach you on.';
   if (!email) errors.email = RSVP_EMAIL_NEEDED;
   else if (!email.includes('@') || email.length > LIMITS.emailMax) errors.email = 'That email doesn’t look right.';
   const cap = Math.max(1, Math.min(LIMITS.seatsPerRsvp, maxSeats ?? LIMITS.seatsPerRsvp));
-  if (!Number.isInteger(seats) || seats < 1 || seats > cap) errors.seats = `Between 1 and ${cap} places.`;
+  if (lines) {
+    if (seats < 1) errors.seats = 'Choose at least one place.';
+    else if (seats > cap) {
+      errors.seats = cap < LIMITS.seatsPerRsvp
+        ? `Only ${cap} ${cap === 1 ? 'place is' : 'places are'} left. Choose fewer.`
+        : `Up to ${cap} places in one booking.`;
+    }
+  } else if (!Number.isInteger(seats) || seats < 1 || seats > cap) errors.seats = `Between 1 and ${cap} places.`;
   return {
     errors,
-    value: { name, phone: normalisePhone(form.phone), email: email || null, seats },
+    value: {
+      name, phone: normalisePhone(form.phone), email: email || null, seats,
+      // the ids and counts only: the database prices them
+      ...(lines ? { tickets: lines.map((l) => ({ id: l.id, qty: l.qty })) } : {}),
+    },
   };
 }
 
@@ -316,8 +329,71 @@ export function emptyOfferingForm() {
     startDate: '', startTime: '18:00', endDate: '', endTime: '20:00',
     where: 'sanctuary', location: '', price: '', capacity: '', imagePaths: [],
     videoMode: 'link', videoUrl: '', videoPath: null,
+    // [] for one price, else 2–8 rows of { id, label, price, places } (strings as typed; see validateOffering)
+    priceOptions: [],
   };
 }
+
+// ── Price options (POS 20261218000000) ──────────────────────────────────────
+//
+// An event has one price (price_inr) or 2–8 options, each a name, a price and
+// how many places it counts as (a Couple counts as 2). A guest can take several
+// of each in one booking, up to LIMITS.seatsPerRsvp places in all. The
+// database keeps price_inr at the lowest option, so everything that asks "is it
+// paid?" still reads price_inr, and prices what a guest takes itself: the
+// browser sends only option ids and counts.
+
+const OPTION_ID_RE = /^[A-Za-z0-9_-]{1,16}$/;
+const OPTION_PRICE_RE = /^\d{1,8}(\.\d{1,2})?$/;
+
+/**
+ * A new option's id: random and short (the database allows 16 characters), made
+ * once when the row is added and kept for good — never its position, or taking
+ * one row out would point a guest's open page at another option's price.
+ */
+export function newOptionId() {
+  const bytes = new Uint8Array(6);
+  if (typeof crypto !== 'undefined' && crypto.getRandomValues) crypto.getRandomValues(bytes);
+  else for (let i = 0; i < bytes.length; i += 1) bytes[i] = Math.floor(Math.random() * 256);
+  return `o${Array.from(bytes, (b) => b.toString(36).padStart(2, '0')).join('')}`;
+}
+
+/** An event's price options as saved ([] for one price, or a row from before them). */
+export const priceOptionsOf = (o) => (Array.isArray(o?.price_options) && o.price_options.length ? o.price_options : []);
+
+/** A form from before price options (a draft kept in this browser) → the same form with none. */
+export const withOptions = (form) => (Array.isArray(form.priceOptions) ? form : { ...form, priceOptions: [] });
+
+/** '₹500' / 'Free' for one price; 'From ₹300' when the options' prices differ. */
+export function priceFrom(o) {
+  const opts = priceOptionsOf(o);
+  if (!opts.length) return priceLabel(o?.price_inr);
+  const prices = opts.map((p) => Number(p.price_inr));
+  const low = Math.min(...prices);
+  return Math.max(...prices) > low ? `From ${priceLabel(low)}` : priceLabel(low);
+}
+
+/** 'Couple · counts as 2 places' → the note under an option that is more than one place ('' for one). */
+export const optionPlacesNote = (places) => (Number(places) > 1 ? `counts as ${Number(places)} places` : '');
+
+/**
+ * What a guest chose ({ [option id]: count }) → the lines, in the event's order,
+ * counts above 0 only: [{ id, label, price_inr, places, qty }].
+ */
+export function ticketLines(options, counts) {
+  return (options || [])
+    .map((o) => ({ id: o.id, label: o.label, price_inr: Number(o.price_inr), places: Number(o.places) || 1, qty: Math.floor(Number(counts?.[o.id]) || 0) }))
+    .filter((l) => l.qty > 0);
+}
+
+/** How many places those lines take. */
+export const ticketSeats = (lines) => (lines || []).reduce((n, l) => n + (Number(l.qty) || 0) * (Number(l.places) || 1), 0);
+
+/** '2 × Adult, 1 × Couple' — from the lines chosen, or the ones frozen on a booking ('' when none). */
+export const ticketsSummary = (lines) => (Array.isArray(lines) ? lines : [])
+  .filter((l) => l && Number(l.qty) > 0)
+  .map((l) => `${Number(l.qty)} × ${l.label}`)
+  .join(', ');
 
 /** Paths in order: strings only, blanks and repeats dropped, capped at what an event may carry. */
 const photoList = (paths) => {
@@ -444,6 +520,11 @@ export function offeringToForm(o) {
     videoMode: o.video_path ? 'upload' : 'link',
     videoUrl: o.video_url || '',
     videoPath: o.video_path || null,
+    // ids kept as saved: validateOffering gives back exactly what's stored, so an
+    // edit that doesn't touch the prices doesn't read as a price change
+    priceOptions: priceOptionsOf(o).map((p) => ({
+      id: p.id, label: p.label, price: String(Number(p.price_inr)), places: String(Number(p.places) || 1),
+    })),
   };
 }
 
@@ -500,8 +581,33 @@ export function validateOffering(form, { needCover = false } = {}) {
     else if (span > LIMITS.maxDays * DAY_MS) errors.end = `Up to ${LIMITS.maxDays} days at most.`;
   }
 
+  // Price options: when there are any, they are the price (the one price field isn't shown).
+  const optionRows = Array.isArray(form.priceOptions) ? form.priceOptions : [];
+  let priceOptions = null;
+  if (optionRows.length) {
+    if (optionRows.length < 2) errors.options = 'Add a second price, or go back to one price.';
+    else if (optionRows.length > LIMITS.priceOptionsMax) errors.options = `Up to ${LIMITS.priceOptionsMax} prices.`;
+    const names = new Set();
+    const ids = new Set();
+    priceOptions = optionRows.map((row, i) => {
+      const label = String(row.label || '').trim();
+      const typed = String(row.price ?? '').trim();
+      const places = Number(row.places);
+      if (!label) errors[`opt-${i}-label`] = 'Name this price, like Adult or Student.';
+      else if (label.length > LIMITS.priceOptionLabelMax) errors[`opt-${i}-label`] = `Up to ${LIMITS.priceOptionLabelMax} characters.`;
+      else if (names.has(label.toLowerCase())) errors[`opt-${i}-label`] = 'Another price has this name. Give each its own.';
+      names.add(label.toLowerCase());
+      if (!OPTION_PRICE_RE.test(typed) || Number(typed) < 1) errors[`opt-${i}-price`] = 'A price from ₹1. (A free event has one price, left blank.)';
+      if (!Number.isInteger(places) || places < 1 || places > LIMITS.seatsPerRsvp) errors[`opt-${i}-places`] = `From 1 to ${LIMITS.seatsPerRsvp} places.`;
+      // a row always has an id from when it was added; one that doesn't (or repeats) gets its own
+      const id = OPTION_ID_RE.test(row.id || '') && !ids.has(row.id) ? row.id : newOptionId();
+      ids.add(id);
+      return { id, label, price_inr: Number(typed), places };
+    });
+  }
+
   let price = null;
-  if (!blank(form.price)) {
+  if (!priceOptions && !blank(form.price)) {
     price = Number(form.price);
     if (!Number.isFinite(price) || price < 0 || Math.round(price * 100) !== price * 100 || price > 99999999) {
       errors.price = 'A price in rupees, or leave it blank for free.';
@@ -540,7 +646,9 @@ export function validateOffering(form, { needCover = false } = {}) {
       ends_at: endsAt,
       at_sanctuary: !outside,
       location: outside ? place : DEFAULT_LOCATION,
-      price_inr: price === 0 ? null : price,
+      // with options, the lowest of them (the database sets the same; readers of one price see it)
+      price_inr: priceOptions ? Math.min(...priceOptions.map((p) => p.price_inr)) : price === 0 ? null : price,
+      price_options: priceOptions,
       capacity,
       // the first photo is the cover; a reader of one photo reads image_path
       image_path: photos[0] || null,

@@ -53,3 +53,26 @@ test('the return page’s words, by state', () => {
   expect(payStateCopy('refund', { reason: 'Event cancelled' }).body).toMatch(/^This one has been cancelled\./);
   expect(payStateCopy('failed').body).toMatch(/Nothing was charged/);
 });
+
+
+describe('price options (POS 20261218000000)', () => {
+  const lines = [
+    { id: 'adult', label: 'Adult', price_inr: 500, places: 1, qty: 2 },
+    { id: 'couple', label: 'Couple', price_inr: 900, places: 2, qty: 1 },
+  ];
+  test('the totals are sanctuary_event_hold()’s: each line in paise, then the tax once', () => {
+    // the numbers the migration's rehearsal gave on the live database, 2026-12-18
+    expect(paidTotals(300, 4, 5, lines)).toEqual({ basePaise: 190000, taxPaise: 9500, totalPaise: 199500 });
+    expect(paidTotals(1, 3, 5, [{ price_inr: 1, qty: 1 }, { price_inr: 2, qty: 1 }])).toEqual({ basePaise: 300, taxPaise: 15, totalPaise: 315 });
+    expect(totalBreakdown(300, 4, 5, lines)).toBe('₹1,900 + ₹95 tax (5%)');
+  });
+  test('with options the note under the price doesn’t say per person', () => {
+    const g = { price_inr: 300, price_options: [{ id: 'a', price_inr: 300 }, { id: 'b', price_inr: 500 }] };
+    expect(perPersonNote(g, { enabled: true, tax_rate: 5 })).toBe('plus 5% tax, paid online when you reserve');
+    expect(perPersonNote(g, null)).toBe('paid at the venue');
+    expect(perPersonNote({ price_inr: 300 }, null)).toBe('per person, paid at the venue');
+  });
+  test('prices that changed under the guest have their own words', () => {
+    expect(payErrorMessage({ word: 'prices_changed' })).toBe(PAY_ERROR_COPY.prices_changed);
+  });
+});

@@ -48,6 +48,10 @@ export const LIMITS = {
   videoUrlMax: 300,      // sanctuary_offerings_video_url_check
   eventPhotosMax: 8,     // an event's photos: the cover + 7 (sanctuary_offerings_gallery_check, 20261201000000)
   reviewNudgeDays: 3,    // a draft this close to its date is nudged to go for review — when to nudge, never shown as a rule
+  // price options (POS 20261218000000, sanctuary_price_options_ok): one price, or 2–8 of these,
+  // each a name, a price from ₹1 and how many of a booking's places it counts as (1 to seatsPerRsvp)
+  priceOptionsMax: 8,
+  priceOptionLabelMax: 40,
 };
 
 // Weekdays as JavaScript numbers them (0 = Sunday), listed Monday first.
@@ -93,6 +97,8 @@ export const RSVP_ERROR_COPY = {
   payment_required: 'This one is now paid online. Reload the page to reserve and pay.',
   // every reservation carries an email (owner's decision, 2026-12-14): confirmation and any changes go there
   email_required: 'Please add your email, so we can send your confirmation.',
+  // the event's price options changed while the page was open (or it gained some)
+  prices_changed: 'The prices for this one have just changed. Reload the page to see them.',
 };
 
 /**
@@ -110,6 +116,8 @@ export const HOST_ERROR_COPY = {
   time_passed: 'That time has already passed. Choose a time still to come.',
   place_final: 'A cancelled place can’t be restored.',
   price_locked: 'Guests have booked at this price, so it can’t change. To change it, cancel and publish again.',
+  // the database's check on price options (POS 20261218000000), should the form's own ever be passed
+  sanctuary_offerings_price_options_ok: 'Check the prices: each needs its own name, a price from ₹1, and from 1 to 6 places.',
 };
 
 // What a host reads when email sign-in refuses — keyed by authErrorKind().

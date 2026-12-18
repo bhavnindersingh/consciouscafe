@@ -4,7 +4,7 @@ import SEO from '../../components/seo/SEO/SEO';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
 import { getMyAccount } from '../../services/accountService';
-import { formatWhen, formatDay, formatClock, elsewhere } from '../../utils/sanctuary';
+import { formatWhen, formatDay, formatClock, elsewhere, ticketsSummary } from '../../utils/sanctuary';
 import {
   firstName, timeline, eventState, sessionState, placesLabel, itemsSummary, reorderPlan, rupees, listAnd, organiserLabel,
 } from '../../utils/account';
@@ -41,6 +41,8 @@ function EventRow({ e }) {
       </div>
       <div className="sn-row-side">
         <span className="ac-qty">{placesLabel(e.seats)}</span>
+        {/* the price options taken (POS 20261218000000) */}
+        {ticketsSummary(e.tickets) && <span className="ac-tickets">{ticketsSummary(e.tickets)}</span>}
         <span className="sn-row-go">See the event</span>
       </div>
     </Link>

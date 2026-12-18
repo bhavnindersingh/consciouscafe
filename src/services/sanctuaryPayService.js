@@ -40,7 +40,7 @@ async function call(path, init) {
  * → { redirectUrl, merchantOrderId, amountPaise, basePaise, taxPaise, holdExpiresAt }
  * Throws BookingError (word: see PAY_ERROR_COPY in utils/sanctuaryPay.js).
  */
-export async function payForPlaces({ offeringId, seats, name, phone, email }) {
+export async function payForPlaces({ offeringId, seats, name, phone, email, tickets }) {
   let token = null;
   try {
     const { data } = await supabase.auth.getSession();
@@ -49,7 +49,8 @@ export async function payForPlaces({ offeringId, seats, name, phone, email }) {
   return call('sanctuary-pay', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-    body: JSON.stringify({ offeringId, seats, name, phone, email }),
+    // price options: the ids and counts only; Mise OS's database prices them
+    body: JSON.stringify({ offeringId, seats, name, phone, email, ...(tickets ? { tickets } : {}) }),
   });
 }
 
@@ -58,7 +59,7 @@ export function goToPayment(url) {
   window.location.assign(url);
 }
 
-/** Where a payment stands: { state, reason, offeringId, title, startsAt, seats, amountPaise, basePaise, taxPaise, taxRate, name }. */
+/** Where a payment stands: { state, reason, offeringId, title, startsAt, seats, amountPaise, basePaise, taxPaise, taxRate, name, tickets }. */
 export function paymentStatus(order) {
   return call(`sanctuary-pay-status?order=${encodeURIComponent(order)}`, { method: 'GET' });
 }

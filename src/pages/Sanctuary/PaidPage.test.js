@@ -80,3 +80,9 @@ test('no order, or one we don’t know: we can’t find it, and nothing is asked
   await open(`?order=${OID}`);
   expect(text('h1')).toBe('We can’t find this booking');
 });
+
+test('paid for price options: the places say what was taken (POS 20261218000000)', async () => {
+  paymentStatus.mockResolvedValue({ ...paid, seats: 3, tickets: [{ label: 'Adult', qty: 1, places: 1, priceInr: 500 }, { label: 'Couple', qty: 1, places: 2, priceInr: 900 }] });
+  await open(`?order=${OID}`);
+  expect(facts()).toEqual(expect.arrayContaining(['Places3 places (1 × Adult, 1 × Couple)']));
+});

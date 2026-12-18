@@ -491,3 +491,79 @@ describe('paying online for a paid event', () => {
     expect(text('.sn-submit')).toBe('Reserve my place');
   });
 });
+
+describe('price options (POS 20261218000000)', () => {
+  const OPTS = [
+    { id: 'adult', label: 'Adult', price_inr: 500, places: 1 },
+    { id: 'couple', label: 'Couple', price_inr: 900, places: 2 },
+  ];
+  const opts = { ...base, price_inr: 500, price_options: OPTS };
+  const plus = (label) => $$('.sn-step').find((b) => b.getAttribute('aria-label') === `One more: ${label}`);
+  const minus = (label) => $$('.sn-step').find((b) => b.getAttribute('aria-label') === `One fewer: ${label}`);
+  const details = () => act(() => {
+    type($('#sn-r-name'), 'Asha Rao'); type($('#sn-r-phone'), '9876543210'); type($('#sn-r-email'), 'asha@example.com');
+  });
+
+  test('the panel lists every price, and the glance says from the lowest', async () => {
+    await open(opts);
+    expect($$('.sn-panel-opts li').map((li) => li.textContent)).toEqual(['Adult₹500', 'Couplecounts as 2 places₹900']);
+    expect(text('.sn-panel-per')).toBe('paid at the venue');
+    expect($$('.sn-glance-main').map((e) => e.textContent)).toContain('From ₹500');
+  });
+
+  test('a count of each, the places they make, and only ids and counts sent', async () => {
+    await open(opts);
+    await start();
+    expect($('#sn-r-seats').tagName).toBe('FIELDSET');
+    // starts at one of the first, as the plain form starts at one place
+    expect($$('.sn-step-n').map((e) => e.firstChild.textContent)).toEqual(['1', '0']);
+    act(() => { plus('Couple').click(); plus('Couple').click(); });
+    expect(text('#sn-r-seats .sn-hint')).toBe('5 places, up to 6 in one booking.');
+    // one more Couple would make 7
+    expect(plus('Couple').disabled).toBe(true);
+    expect(plus('Adult').disabled).toBe(false);
+    expect(text('.sn-pay-total strong')).toBe('₹2,300');   // at the venue: 500 + 2 × 900
+    details();
+    reservePlaces.mockResolvedValue({ seats_left: 8 });
+    await submit();
+    expect(reservePlaces).toHaveBeenCalledWith({
+      offeringId: ID, name: 'Asha Rao', phone: '+919876543210', email: 'asha@example.com', seats: 5,
+      tickets: [{ id: 'adult', qty: 1 }, { id: 'couple', qty: 2 }],
+    });
+    expect(text('.sn-done')).toContain('5 places are held for you (1 × Adult, 2 × Couple)');
+  });
+
+  test('nothing chosen is said in words, and nothing is sent', async () => {
+    await open(opts);
+    await start();
+    act(() => { minus('Adult').click(); });
+    details();
+    await submit();
+    expect(reservePlaces).not.toHaveBeenCalled();
+    expect(text('#sn-r-seats .sn-err')).toBe('Choose at least one place.');
+  });
+
+  test('few places left: + stops there, and a Couple that won’t fit can’t be added', async () => {
+    await open({ ...opts, capacity: 15, seats_left: 1 });
+    await start();
+    expect(plus('Couple').disabled).toBe(true);
+    expect(plus('Adult').disabled).toBe(true);   // the one Adult already takes the last place
+    expect(text('#sn-r-seats .sn-hint')).toBe('1 place, 1 left.');
+  });
+
+  test('paid online: the total is the lines’, and Razorpay gets the ids and counts', async () => {
+    getPaymentState.mockResolvedValue(PAY_ON);
+    await open(opts);
+    await start();
+    act(() => { plus('Adult').click(); plus('Couple').click(); });
+    expect(text('.sn-pay-total strong')).toBe('₹1,995');
+    expect(text('.sn-pay-breakdown')).toBe('₹1,900 + ₹95 tax (5%)');
+    details();
+    payForPlaces.mockResolvedValue({ redirectUrl: 'https://rzp.io/i/evt' });
+    await submit();
+    expect(payForPlaces).toHaveBeenCalledWith({
+      offeringId: ID, name: 'Asha Rao', phone: '+919876543210', email: 'asha@example.com', seats: 4,
+      tickets: [{ id: 'adult', qty: 2 }, { id: 'couple', qty: 1 }],
+    });
+  });
+});

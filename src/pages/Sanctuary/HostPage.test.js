@@ -1421,3 +1421,102 @@ describe('once guests have booked', () => {
     expect(text('#sn-dialog-b')).toBe(`${formatDay(rows[2].starts_at)} goes. 1 person has a place. They’re emailed that it’s off. The 1 guest on the dates that stay is emailed the new time. This can’t be undone.`);
   });
 });
+
+describe('price options in the editor (POS 20261218000000)', () => {
+  const OPTS = [
+    { id: 'adult', label: 'Adult', price_inr: 500, places: 1 },
+    { id: 'couple', label: 'Couple', price_inr: 900, places: 2 },
+  ];
+  const saved = () => saveGathering.mock.calls[saveGathering.mock.calls.length - 1][1];
+  const $id = (x) => el.querySelector(`#${x}`);
+  const save = async () => {
+    await act(async () => { byText('button', 'Save changes').click(); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  };
+  async function edit(over = {}, rsvps = []) {
+    getMyHost.mockResolvedValue(built());
+    const e = event({ status: 'in_review', ...over });
+    getMyGathering.mockResolvedValue(e);
+    saveGathering.mockResolvedValue(e);
+    listMyGatherings.mockResolvedValue([e]);
+    listRoomBusy.mockResolvedValue([]);
+    listRsvps.mockResolvedValue(rsvps);
+    await open(`/sanctuary/host/edit/${e.id}`);
+    return e;
+  }
+  beforeEach(() => { saveGathering.mockClear(); localStorage.clear(); });
+
+  test('one price becomes rows: the price carries over, and the save sends them with the lowest as the price', async () => {
+    await edit({ price_inr: 500 });
+    await act(async () => { byText('button', 'Add price options').click(); });
+    expect($id('sn-e-price')).toBeNull();
+    expect($id('sn-e-opt-0-price').value).toBe('500');
+    await type($id('sn-e-opt-0-label'), 'Adult');
+    await type($id('sn-e-opt-1-label'), 'Couple');
+    await type($id('sn-e-opt-1-price'), '900');
+    await act(async () => {
+      const sel = $id('sn-e-opt-1-places');
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(sel, '2');
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    // the preview card says it the way the calendar will
+    expect(text('.sn-pv-card .evc-price')).toBe('From ₹500');
+    await save();
+    const row = saved();
+    expect(row.price_inr).toBe(500);
+    expect(row.price_options.map(({ id: _id, ...o }) => o)).toEqual([
+      { label: 'Adult', price_inr: 500, places: 1 }, { label: 'Couple', price_inr: 900, places: 2 },
+    ]);
+    row.price_options.forEach((o) => expect(o.id).toMatch(/^[A-Za-z0-9_-]{1,16}$/));
+  });
+
+  test('a saved event’s options come back with their ids, and an untouched save sends them as they were', async () => {
+    await edit({ price_inr: 500, price_options: OPTS });
+    expect($id('sn-e-opt-1-label').value).toBe('Couple');
+    expect($id('sn-e-opt-1-places').value).toBe('2');
+    await save();
+    expect(saved().price_options).toEqual(OPTS);
+  });
+
+  test('taking rows out down to one is one price again, at that row’s price', async () => {
+    await edit({ price_inr: 500, price_options: OPTS });
+    await act(async () => { el.querySelector('[aria-label="Remove Adult"]').click(); });
+    expect(el.querySelectorAll('.sn-opt-row')).toHaveLength(0);
+    expect($id('sn-e-price').value).toBe('900');
+    await save();
+    expect(saved()).toMatchObject({ price_inr: 900, price_options: null });
+  });
+
+  test('a row missing its name is said on that field, and nothing is saved', async () => {
+    await edit({ price_inr: 500 });
+    await act(async () => { byText('button', 'Add price options').click(); });
+    await type($id('sn-e-opt-0-label'), 'Adult');
+    await type($id('sn-e-opt-1-price'), '300');
+    await save();
+    expect(saveGathering).not.toHaveBeenCalled();
+    expect(text('.sn-opt-row:nth-of-type(2) .sn-err')).toBe('Name this price, like Adult or Student.');
+    expect(document.activeElement).toBe($id('sn-e-opt-1-label'));
+  });
+
+  test('once anyone has booked, the options hold: shown, not editable, and saved exactly as they were', async () => {
+    // only a live event's bookings are looked up (a draft or one in review has none)
+    await edit({ status: 'published', price_inr: 500, price_options: OPTS }, [{ id: 'r1', offering_id: 'b7a6c1d2-0000-4000-8000-000000000001', seats: 3, status: 'confirmed', tickets: [] }]);
+    expect($id('sn-e-opt-0-label').disabled).toBe(true);
+    expect(el.querySelector('[aria-label="Remove Adult"]')).toBeNull();
+    expect(byText('button', 'Add another price')).toBeUndefined();
+    await save();
+    expect(saved()).toMatchObject({ price_inr: 500, price_options: OPTS });
+  });
+
+  test('the guest list says what each guest took', async () => {
+    getMyHost.mockResolvedValue(built());
+    const g = event({ price_inr: 500, price_options: OPTS });
+    getMyGathering.mockResolvedValue(g);
+    listRsvps.mockResolvedValue([{
+      id: 'r1', offering_id: g.id, name: 'Meera Iyer', phone: '+919876543210', email: 'meera@example.com', seats: 3, status: 'confirmed', created_at: at(-1),
+      tickets: [{ id: 'adult', label: 'Adult', price_inr: 500, places: 1, qty: 1 }, { id: 'couple', label: 'Couple', price_inr: 900, places: 2, qty: 1 }],
+    }]);
+    await open(`/sanctuary/host/rsvps/${g.id}`);
+    expect(text('.sn-guest-tickets')).toBe('1 × Adult, 1 × Couple');
+  });
+});

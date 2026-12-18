@@ -57,3 +57,6 @@ div.ac-row { cursor: default; }
   .ac-org .btn { width: 100%; justify-content: center; }
   .ac-row .sn-row-side .sn-act { min-height: 44px; }
 }
+
+/* an event booking's price options (POS 20261218000000), under its places */
+.ac-tickets { font-family: var(--ui); font-size: var(--fs-sm); color: var(--ink-mute); }

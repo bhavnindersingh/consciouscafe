@@ -1,4 +1,4 @@
-import { requestToHost, saveGathering, createSeries, updateSeries } from './sanctuaryService';
+import { requestToHost, saveGathering, createSeries, updateSeries, reservePlaces, PRICE_OPTIONS_NOT_READY } from './sanctuaryService';
 import { supabase } from './supabase/supabaseClient';
 
 jest.mock('./supabase/supabaseClient', () => ({ supabase: { from: jest.fn(), rpc: jest.fn() }, supabaseUrl: 'https://x.test', supabaseAnonKey: 'anon' }));
@@ -151,4 +151,34 @@ test('…and before the migration (no such arguments) updates the dates without 
   expect(again).not.toHaveProperty('p_set_gallery');
   expect(again).toMatchObject({ p_image_path: 'u1/1.jpg', p_set_video: true });
   expect(leftOut).toHaveBeenCalledTimes(1);
+});
+
+
+// ── price options (POS 20261218000000) ──────────────────────────────────────
+
+const OPTS = [{ id: 'a', label: 'Adult', price_inr: 500, places: 1 }, { id: 'c', label: 'Couple', price_inr: 900, places: 2 }];
+
+test('"this and later dates" sends the price options and says to set them (null for one price)', async () => {
+  supabase.rpc.mockResolvedValue({ data: 3, error: null });
+  await updateSeries('s1', '2026-12-01T00:00:00Z', { ...EVENT, price_inr: 500, price_options: OPTS }, '18:00', 90);
+  expect(supabase.rpc.mock.calls[0][1]).toMatchObject({ p_price_options: OPTS, p_set_price_options: true });
+  await updateSeries('s1', '2026-12-01T00:00:00Z', { ...EVENT, price_inr: 500, price_options: null }, '18:00', 90);
+  expect(supabase.rpc.mock.calls[1][1]).toMatchObject({ p_price_options: null, p_set_price_options: true });
+});
+
+test('options are never dropped to save at one price: the organiser is told instead', async () => {
+  supabase.rpc.mockResolvedValueOnce({ data: null, error: NO_FUNCTION });
+  await expect(updateSeries('s1', '2026-12-01T00:00:00Z', { ...EVENT, price_options: OPTS }, '18:00', 90)).rejects.toThrow(PRICE_OPTIONS_NOT_READY);
+  expect(supabase.rpc).toHaveBeenCalledTimes(1);
+  const sent = offerings({ data: null, error: { code: 'PGRST204', message: "Could not find the 'price_options' column of 'sanctuary_offerings' in the schema cache" } });
+  await expect(saveGathering('u1', { ...EVENT, price_options: OPTS })).rejects.toThrow(PRICE_OPTIONS_NOT_READY);
+  expect(sent).toHaveLength(1);
+});
+
+test('reserving with options sends the ids and counts; without, no p_tickets', async () => {
+  supabase.rpc.mockResolvedValue({ data: [{ rsvp_id: 'r1', seats_left: 5 }], error: null });
+  await reservePlaces({ offeringId: 'o1', name: 'A', phone: '+919876543210', email: 'a@b.in', seats: 3, tickets: [{ id: 'a', qty: 1 }, { id: 'c', qty: 1 }] });
+  expect(supabase.rpc.mock.calls[0]).toEqual(['sanctuary_rsvp', expect.objectContaining({ p_seats: 3, p_tickets: [{ id: 'a', qty: 1 }, { id: 'c', qty: 1 }] })]);
+  await reservePlaces({ offeringId: 'o1', name: 'A', phone: '+919876543210', email: 'a@b.in', seats: 2 });
+  expect(supabase.rpc.mock.calls[1][1]).not.toHaveProperty('p_tickets');
 });

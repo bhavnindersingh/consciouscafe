@@ -12,6 +12,7 @@ import {
   eventPhotos, formPhotos, withPhotos, movePhoto, coverPhoto, hasCover, COVER_NEEDED,
   coverScale, clampPan, cropRect, framedSize, reviewSoon,
   searchText, eventMatches, organisersFromListings, organisersMatching,
+  newOptionId, priceOptionsOf, withOptions, priceFrom, optionPlacesNote, ticketLines, ticketSeats, ticketsSummary,
 } from './sanctuary';
 import { OFFERING_KINDS, RSVP_ERROR_COPY, HOST_AUTH_COPY, HOST_ERROR_COPY, LIMITS } from '../constants/sanctuary';
 
@@ -200,7 +201,7 @@ describe('validateOffering', () => {
     expect(value).toEqual({
       kind: 'class', title: 'Morning Hatha', description: null,
       starts_at: SEVEN_IST, ends_at: '2026-11-10T02:45:00.000Z',
-      at_sanctuary: true, location: 'Conscious Sanctuary, Auroville Road', price_inr: null, capacity: 12, image_path: null, gallery_paths: [],
+      at_sanctuary: true, location: 'Conscious Sanctuary, Auroville Road', price_inr: null, price_options: null, capacity: 12, image_path: null, gallery_paths: [],
       video_url: null, video_path: null,
     });
   });
@@ -405,7 +406,7 @@ describe('forms from saved rows', () => {
     expect(offeringToForm(row)).toEqual({
       kind: 'workshop', title: 'Clay', description: 'Hands in the earth', startDate: '2026-11-14', startTime: '10:00',
       endDate: '', endTime: '16:00', where: 'outside', location: 'The shala', price: '2500', capacity: '8', imagePaths: ['u/1.jpg'],
-      videoMode: 'link', videoUrl: '', videoPath: null,
+      videoMode: 'link', videoUrl: '', videoPath: null, priceOptions: [],
     });
   });
 
@@ -1051,4 +1052,146 @@ test('phoneRefused: the database’s own refusal is recognised, nothing else is'
   expect(phoneRefused({ message: 'new row for relation "sanctuary_hosts" violates check constraint "sanctuary_hosts_phone_required"' })).toBe(true);
   expect(phoneRefused({ message: 'duplicate key value' })).toBe(false);
   expect(phoneRefused(null)).toBe(false);
+});
+
+
+// ── Price options (POS 20261218000000) ──────────────────────────────────────
+
+describe('price options', () => {
+  const OPTS = [
+    { id: 'adult', label: 'Adult', price_inr: 500, places: 1 },
+    { id: 'student', label: 'Student', price_inr: 300, places: 1 },
+    { id: 'couple', label: 'Couple', price_inr: 900, places: 2 },
+  ];
+  const START = '2026-12-20T12:30:00.000Z';
+  const END = '2026-12-20T14:30:00.000Z';
+  const saved = {
+    kind: 'workshop', title: 'Sound bath', description: null, starts_at: START, ends_at: END,
+    at_sanctuary: true, location: 'Conscious Sanctuary, Auroville Road', price_inr: 300, price_options: OPTS,
+    capacity: 20, image_path: 'u1/a.jpg', gallery_paths: [], video_url: null, video_path: null,
+  };
+
+  test('a new id is short, random and one the database takes', () => {
+    const a = newOptionId();
+    expect(a).toMatch(/^[A-Za-z0-9_-]{1,16}$/);
+    expect(newOptionId()).not.toBe(a);
+  });
+
+  test('an event saved and opened again gives back exactly what was stored', () => {
+    // a save that doesn't touch the prices mustn't read as a price change (price_locked, edited_after_review)
+    const { errors, value } = validateOffering(offeringToForm(saved));
+    expect(errors).toEqual({});
+    expect(value.price_options).toEqual(OPTS);
+    expect(value.price_inr).toBe(300);
+  });
+
+  test('the form keeps the options with their ids through a duplicate', () => {
+    expect(duplicateForm(saved).priceOptions).toEqual([
+      { id: 'adult', label: 'Adult', price: '500', places: '1' },
+      { id: 'student', label: 'Student', price: '300', places: '1' },
+      { id: 'couple', label: 'Couple', price: '900', places: '2' },
+    ]);
+  });
+
+  test('one price: no options are sent, and none are kept', () => {
+    const { value } = validateOffering({ ...offeringToForm({ ...saved, price_options: null, price_inr: 450 }) });
+    expect(value.price_options).toBeNull();
+    expect(value.price_inr).toBe(450);
+    expect(emptyOfferingForm().priceOptions).toEqual([]);
+  });
+
+  test('each row says what is wrong with it, by its own field', () => {
+    const form = {
+      ...offeringToForm(saved),
+      priceOptions: [
+        { id: 'a', label: '  ', price: '500', places: '1' },
+        { id: 'b', label: 'Adult', price: '0', places: '1' },
+        { id: 'c', label: ' adult ', price: '12.345', places: '7' },
+        { id: 'd', label: 'x'.repeat(LIMITS.priceOptionLabelMax + 1), price: 'abc', places: '0' },
+      ],
+    };
+    const { errors } = validateOffering(form);
+    expect(errors['opt-0-label']).toMatch(/Name this price/);
+    expect(errors['opt-1-price']).toMatch(/from ₹1/);
+    expect(errors['opt-2-label']).toMatch(/Another price has this name/);
+    expect(errors['opt-2-price']).toBeDefined();
+    expect(errors['opt-2-places']).toBe(`From 1 to ${LIMITS.seatsPerRsvp} places.`);
+    expect(errors['opt-3-label']).toMatch(/Up to 40/);
+    expect(errors['opt-3-places']).toBeDefined();
+    expect(errors.price).toBeUndefined();
+  });
+
+  test('one row alone, or too many, is a choice to make, not a price', () => {
+    const one = validateOffering({ ...offeringToForm(saved), priceOptions: [{ id: 'a', label: 'Adult', price: '5', places: '1' }] });
+    expect(one.errors.options).toBe('Add a second price, or go back to one price.');
+    const rows = Array.from({ length: LIMITS.priceOptionsMax + 1 }, (_, i) => ({ id: `o${i}`, label: `P${i}`, price: '5', places: '1' }));
+    expect(validateOffering({ ...offeringToForm(saved), priceOptions: rows }).errors.options).toMatch(/Up to 8/);
+  });
+
+  test('a row without an id, or with another row’s, gets its own', () => {
+    const { value } = validateOffering({ ...offeringToForm(saved), priceOptions: [
+      { id: 'same', label: 'A', price: '5', places: '1' }, { id: 'same', label: 'B', price: '6', places: '1' }, { label: 'C', price: '7', places: '1' },
+    ] });
+    const ids = value.price_options.map((o) => o.id);
+    expect(ids[0]).toBe('same');
+    expect(new Set(ids).size).toBe(3);
+    ids.forEach((id) => expect(id).toMatch(/^[A-Za-z0-9_-]{1,16}$/));
+  });
+
+  test('prices with paise are kept exactly (1.15 is not refused for floating point)', () => {
+    const { errors, value } = validateOffering({ ...offeringToForm(saved), priceOptions: [
+      { id: 'a', label: 'A', price: '1.15', places: '1' }, { id: 'b', label: 'B', price: '2', places: '2' },
+    ] });
+    expect(errors).toEqual({});
+    expect(value.price_options[0].price_inr).toBe(1.15);
+    expect(value.price_inr).toBe(1.15);
+  });
+
+  test('a draft from before options gets none', () => {
+    const { priceOptions: _gone, ...old } = emptyOfferingForm();
+    expect(withOptions(old).priceOptions).toEqual([]);
+    const has = { ...old, priceOptions: [{ id: 'a' }] };
+    expect(withOptions(has)).toBe(has);
+  });
+
+  test('how the price reads in lists', () => {
+    expect(priceFrom(saved)).toBe('From ₹300');
+    expect(priceFrom({ price_inr: 500, price_options: [{ price_inr: 500 }, { price_inr: 500 }] })).toBe('₹500');
+    expect(priceFrom({ price_inr: 450 })).toBe('₹450');
+    expect(priceFrom({ price_inr: null })).toBe('Free');
+    expect(priceOptionsOf({ price_options: null })).toEqual([]);
+    expect(optionPlacesNote(2)).toBe('counts as 2 places');
+    expect(optionPlacesNote(1)).toBe('');
+  });
+
+  test('what a guest chose: lines in the event’s order, places, and the words', () => {
+    const lines = ticketLines(OPTS, { couple: 1, adult: 2, student: 0, gone: 3 });
+    expect(lines).toEqual([
+      { id: 'adult', label: 'Adult', price_inr: 500, places: 1, qty: 2 },
+      { id: 'couple', label: 'Couple', price_inr: 900, places: 2, qty: 1 },
+    ]);
+    expect(ticketSeats(lines)).toBe(4);
+    expect(ticketsSummary(lines)).toBe('2 × Adult, 1 × Couple');
+    expect(ticketsSummary(null)).toBe('');
+  });
+
+  test('reserving with options: the places come from them, and only ids and counts go', () => {
+    const base = { name: 'Asha', phone: '9876543210', email: 'a@b.in' };
+    const ok = validateRsvp({ ...base, counts: { adult: 2, couple: 1 } }, 6, OPTS);
+    expect(ok.errors).toEqual({});
+    expect(ok.value).toMatchObject({ seats: 4, tickets: [{ id: 'adult', qty: 2 }, { id: 'couple', qty: 1 }] });
+    expect(validateRsvp({ ...base, counts: {} }, 6, OPTS).errors.seats).toBe('Choose at least one place.');
+    expect(validateRsvp({ ...base, counts: { couple: 4 } }, 6, OPTS).errors.seats).toBe('Up to 6 places in one booking.');
+    expect(validateRsvp({ ...base, counts: { couple: 2 } }, 3, OPTS).errors.seats).toBe('Only 3 places are left. Choose fewer.');
+    // without options, as before: no tickets
+    const plain = validateRsvp({ ...base, seats: 2 });
+    expect(plain.value).not.toHaveProperty('tickets');
+    expect(plain.value.seats).toBe(2);
+  });
+
+  test('the database’s words for both refusals', () => {
+    expect(rsvpErrorMessage({ message: 'prices_changed' })).toBe(RSVP_ERROR_COPY.prices_changed);
+    expect(hostErrorMessage({ message: 'new row for relation "sanctuary_offerings" violates check constraint "sanctuary_offerings_price_options_ok"' }))
+      .toBe(HOST_ERROR_COPY.sanctuary_offerings_price_options_ok);
+  });
 });

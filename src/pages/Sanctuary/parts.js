@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { dateBlock, kindLabel, formatWhen, formatTimes, priceLabel, seatsLabel, isFull, parseVideoLink, elsewhere } from '../../utils/sanctuary';
+import { dateBlock, kindLabel, formatWhen, formatTimes, priceFrom, seatsLabel, isFull, parseVideoLink, elsewhere } from '../../utils/sanctuary';
 import { imageUrl, videoFileUrl } from '../../services/sanctuaryService';
 
 
@@ -242,7 +242,7 @@ export const GatheringRow = ({ o, showHost = true, compact = false, timeOnly = f
       </div>
       {img && <img className="sn-row-img" src={img} alt="" loading="lazy" />}
       <div className="sn-row-side">
-        <span className="sn-price">{priceLabel(o.price_inr)}</span>
+        <span className="sn-price">{priceFrom(o)}</span>
         <span className={`sn-seats${full ? ' full' : ''}`}>{seatsLabel(o.seats_left, o.capacity)}</span>
         <span className="sn-row-go">{full ? 'See details' : 'Reserve'}</span>
       </div>
