@@ -103,12 +103,21 @@ describe('search, and the organisers beside it', () => {
   const listed = () => [...el.querySelectorAll('#whats-on, #curation')].map((n) => n.textContent).join(' ');
   const status = () => el.querySelector('.sn-calendar p[role="status"]').textContent;
 
-  test('the organisers, newest first, each a link to their page', async () => {
+  test('the organisers with something live, newest first, each a link to their page', async () => {
     listGatherings.mockResolvedValue(EVENTS);
     listOrganisers.mockResolvedValue(ORGANISERS);
     await mount(OUT);
     expect(el.querySelector('#sn-find-orgs').textContent).toBe('Organisers');
-    expect(organisers()).toEqual([['Mira', '/sanctuary/hosts/h-mira'], ['Ravi', '/sanctuary/hosts/h-ravi'], ['Asha', '/sanctuary/hosts/h-asha']]);
+    // Mira has nothing on (upcoming 0), so she isn't shown
+    expect(organisers()).toEqual([['Ravi', '/sanctuary/hosts/h-ravi'], ['Asha', '/sanctuary/hosts/h-asha']]);
+  });
+
+  test('no organiser has anything live: no organisers beside the search', async () => {
+    listGatherings.mockResolvedValue(EVENTS);
+    listOrganisers.mockResolvedValue(ORGANISERS.map((h) => ({ ...h, upcoming: 0 })));
+    await mount(OUT);
+    expect(el.querySelector('#sn-find-orgs')).toBeNull();
+    expect(organisers()).toEqual([]);
   });
 
   test('a search narrows the events (and Linda’s curation), and shows who runs them', async () => {
@@ -129,14 +138,16 @@ describe('search, and the organisers beside it', () => {
     expect(listed()).not.toContain('Morning hatha yoga');
   });
 
-  test('an organiser with nothing on is still found by name; the list says nothing matched', async () => {
+  test('an organiser with nothing on isn’t found, even by name; the list says nothing matched', async () => {
     listGatherings.mockResolvedValue(EVENTS);
     listOrganisers.mockResolvedValue(ORGANISERS);
     await mount(OUT);
     await type('stillness');
-    expect(organisers()).toEqual([['Mira', '/sanctuary/hosts/h-mira']]);
+    expect(organisers()).toEqual([]);
+    expect(el.querySelector('#sn-find-orgs')).toBeNull();
+    expect(status()).toBe('No events found');
     expect(listed()).toContain('Nothing at the Sanctuary matches “stillness”.');
-    expect(listed()).toContain('The organisers it found are above');
+    expect(listed()).not.toContain('The organisers it found are above');
     expect(listed()).not.toContain('Become an organiser'); // not the quiet-calendar note
     const clear = [...el.querySelectorAll('.sn-empty button')].find((b) => b.textContent === 'Clear search');
     await act(async () => { clear.click(); });

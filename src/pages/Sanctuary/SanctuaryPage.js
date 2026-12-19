@@ -18,7 +18,7 @@ import OrganiserList from './OrganiserList';
 import './sanctuary.css';
 
 const FILTERS = [{ value: 'all', plural: 'Everything' }, ...OFFERING_KINDS];
-// Organisers beside the search before anything is typed, newest first; a search shows all it finds.
+// Organisers with live events beside the search before anything is typed, newest first; a search shows all it finds.
 const ORGANISERS_SHOWN = 8;
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const foundWords = (events, organisers) => `${events ? plural(events, 'event', 'events') : 'No events'}${organisers ? ` and ${plural(organisers, 'organiser', 'organisers')}` : ''} found`;
@@ -87,9 +87,15 @@ const SanctuaryPage = () => {
   // A weekly class counts (and lists) once; the calendar shows every date.
   const collapsed = useMemo(() => collapseSeries(here), [here]);
   const heroEvents = useMemo(() => collapseSeries((items || []).filter(inHouse)), [items]);
-  // Who organises them: everyone approved, newest first — or, before that list
-  // exists, whoever has something on. A search narrows them too.
-  const allOrganisers = useMemo(() => organisers || (items ? organisersFromListings(items) : []), [organisers, items]);
+  // Who organises them: only organisers with something live — a published event
+  // that hasn't ended (`upcoming`, counted by the database) — newest first; one
+  // with nothing on isn't shown here, even by name in a search (the owners asked,
+  // 2026-12-18). Before sanctuary_organisers() exists, whoever has something on.
+  // A search narrows them too.
+  const allOrganisers = useMemo(
+    () => (organisers || (items ? organisersFromListings(items) : [])).filter((h) => h.upcoming > 0),
+    [organisers, items],
+  );
   const shownOrganisers = useMemo(() => (q
     ? organisersMatching(allOrganisers, found, q)
     : allOrganisers.slice(0, ORGANISERS_SHOWN)), [allOrganisers, found, q]);
